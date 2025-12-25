@@ -1,0 +1,79 @@
+
+
+export function renderLogin(app, navigate) {
+  app.innerHTML = "";
+
+  const title = document.createElement("h1");
+  title.textContent = "Welcome";
+
+  const subtitle = document.createElement("h2");
+  subtitle.textContent = "Login";
+
+  const form = document.createElement("form");
+
+  const userInput = document.createElement("input");
+  userInput.placeholder = "Nickname or Email";
+  userInput.required = true;
+
+  const passInput = document.createElement("input");
+  passInput.type = "password";
+  passInput.placeholder = "Password";
+  passInput.required = true;
+
+  const loginBtn = document.createElement("button");
+  loginBtn.textContent = "Login";
+
+  const registerBtn = document.createElement("button");
+  registerBtn.type = "button";
+  registerBtn.textContent = "Register";
+
+  const result = document.createElement("div");
+
+  form.append(userInput, passInput, loginBtn);
+  app.append(title, subtitle, form, registerBtn, result);
+
+  // LOGIN
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    result.textContent = "Logging in...";
+
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: userInput.value.trim(),
+          password: passInput.value,
+        }),
+      });
+
+      const data = await res.json();
+      console.log(data);
+      
+
+      if (!res.ok) {
+        result.textContent = data.message;
+        return;
+      }
+
+      // Login success → check who is logged in
+      // showLoggedInView(app, navigate);
+      // console.log("click");
+      navigate("dashboard");
+
+
+    } catch {
+      console.error("Server error. Is Go running?");
+      return
+      // result.textContent = ;
+    }
+  });
+
+  registerBtn.addEventListener("click", () => {
+    navigate("register");
+  });
+}
+
+
+// ✅ go to dashboard page
+// navigate("dashboard");

@@ -1,0 +1,271 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
+)
+
+type RegisterRequest struct {
+	Nickname  string `json:"nickname"`
+	Age       int    `json:"age"`
+	Gender    string `json:"gender"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Email     string `json:"email"`
+	Password  string `json:"password"`
+}
+
+type AuthRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type APIResponse struct {
+	OK      bool   `json:"ok"`
+	Message string `json:"message"`
+}
+
+type LoginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// the function make the go response as a JSON to send it
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func healthHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Method not allowed"})
+		return
+	}
+	writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Server is running ✅"})
+}
+
+func loginHandler(w http.ResponseWriter, r *http.Request) {
+
+	if r.Method == http.MethodOptions {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	if r.Method != http.MethodPost {
+		writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use POST"})
+		return
+	}
+
+	var req LoginRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Invalid JSON"})
+		return
+	}
+
+	if req.Username == "" || req.Password == "" {
+		writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Missing username or password"})
+		return
+	}
+
+	if req.Username == "admin" && req.Password == "1234" {
+		writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Login success 🎉"})
+		return
+	}
+
+	writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Wrong credentials"})
+}
+
+func registerHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use POST"})
+			return
+		}
+
+		var req RegisterRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Invalid JSON"})
+			return
+		}
+
+		if req.Nickname == "" || req.Email == "" || req.Password == "" ||
+			req.FirstName == "" || req.LastName == "" || req.Age <= 0 || req.Gender == "" {
+			writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Missing fields"})
+			return
+		}
+		hashed, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not secure password"})
+			return
+		}
+
+		_, err = db.Exec(`
+	INSERT INTO users (nickname, age, gender, first_name, last_name, email, password)
+	VALUES (?, ?, ?, ?, ?, ?, ?)
+`, req.Nickname, req.Age, req.Gender, req.FirstName, req.LastName, req.Email, string(hashed))
+
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Nickname or email already exists"})
+			return
+		}
+
+		writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Registered ✅"})
+	}
+}
+
+func loginHandlerDB(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use POST"})
+			return
+		}
+
+		var req AuthRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Invalid JSON"})
+			return
+		}
+
+		if req.Username == "" || req.Password == "" {
+			writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Missing username or password"})
+			return
+		}
+
+		// Get user id + hashed password by nickname OR email
+		var userID int
+		var storedHash string
+		err := db.QueryRow(
+			`SELECT id, password FROM users WHERE nickname = ? OR email = ?`,
+			req.Username, req.Username,
+		).Scan(&userID, &storedHash)
+
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "User not found. Please register first."})
+			return
+		}
+
+		// bcrypt check
+		if err := bcrypt.CompareHashAndPassword([]byte(storedHash), []byte(req.Password)); err != nil {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Wrong password"})
+			return
+		}
+
+		// Create session token
+		token := uuid.NewString()
+		var exist int
+		var flag = false
+		err = db.QueryRow("SELECT user_id FROM sessions WHERE user_id = ?", userID).Scan(&exist)
+		if err == nil && exist > 0 {
+			_, err = db.Exec(`UPDATE sessions SET (token) = ? WHERE user_id = ?`, token, userID)
+			if err != nil {
+				writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not update session"})
+				return
+			}
+			flag = true
+		}
+		if !flag {
+			_, err = db.Exec(`INSERT INTO sessions (token, user_id) VALUES (?, ?)`, token, userID)
+			if err != nil {
+				writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not create session"})
+				return
+			}
+		}
+
+		// Set cookie
+		http.SetCookie(w, &http.Cookie{
+			Name:     "session_token",
+			Value:    token,
+			Path:     "/",
+			HttpOnly: true,
+			SameSite: http.SameSiteLaxMode,
+			Expires:  time.Now().Add(24 * time.Hour),
+		})
+
+		writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Login success 🎉"})
+	}
+}
+
+func meHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+
+		c, err := r.Cookie("session_token")
+		if err != nil || c.Value == "" {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+
+		var nickname string
+		err = db.QueryRow(`
+			SELECT u.nickname
+			FROM sessions s
+			JOIN users u ON u.id = s.user_id
+			WHERE s.token = ?
+		`, c.Value).Scan(&nickname)
+
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":       true,
+			"nickname": nickname,
+		})
+	}
+}
+
+func logoutHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+
+		c, err := r.Cookie("session_token")
+		log.Println(c.Value)
+		if err == nil && c.Value != "" {
+
+			_, _ = db.Exec(`DELETE FROM sessions WHERE token = ?`, c.Value)
+		}
+
+		// Delete cookie in browser
+		http.SetCookie(w, &http.Cookie{
+			Name:     "session_token",
+			Value:    "",
+			Path:     "/",
+			HttpOnly: true,
+			MaxAge:   -1,
+		})
+
+		writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Logged out ✅"})
+	}
+}
+
+func main() {
+	db := initDB()
+	defer db.Close()
+
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("/api/register", registerHandler(db))
+	mux.HandleFunc("/api/login", loginHandlerDB(db))
+	mux.HandleFunc("/api/me", meHandler(db))
+	mux.HandleFunc("/api/logout", logoutHandler(db))
+
+	// serve frontend
+	fileServer := http.FileServer(http.Dir("./public"))
+	mux.Handle("/", fileServer)
+
+	fmt.Println("Server running on http://localhost:8080")
+	log.Fatal(http.ListenAndServe(":8080", mux))
+}
