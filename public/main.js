@@ -10,6 +10,7 @@ export function navigate(page) {
   if (page === "login") return renderLogin(app, navigate);
   if (page === "register") return renderRegister(app, navigate);
   if (page === "dashboard") return renderDashboard(app , navigate);
+  if (page == "profile") return renderProfile(app, navigate);
 
   return renderLogin(app, navigate);
 }
