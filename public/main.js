@@ -9,11 +9,24 @@ export function navigate(page) {
 
   if (page === "login") return renderLogin(app, navigate);
   if (page === "register") return renderRegister(app, navigate);
-  if (page === "dashboard") return renderDashboard(app, navigate);
+  if (page === "dashboard") return renderDashboard(app , navigate);
 
-  // default fallback
-  renderLogin(app, navigate);
+  return renderLogin(app, navigate);
 }
 
-console.log("GO TO DASHBOARD NOW");
-navigate("dashboard");
+// ✅ Start app: decide where to go by checking session
+//when you refresh it will appear this 
+async function start() {
+  try {
+    const res = await fetch("/api/me");
+    if (res.ok) {
+      navigate("dashboard");
+    } else {
+      navigate("login");
+    }
+  } catch {
+    navigate("login");
+  }
+}
+
+start();
