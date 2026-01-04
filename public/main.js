@@ -12,9 +12,8 @@ export function navigate(page) {
   if (page === "login") return renderLogin(app, navigate);
   if (page === "register") return renderRegister(app, navigate);
   if (page === "dashboard") return renderDashboard(app, navigate);
-  if (page === "createPost") return renderCreatePost(app, navigate);
+  // createPost is shown as an in-dashboard modal; remove full-page route
   if (page === "profile") return renderProfile(app, navigate);
-
 
   return renderLogin(app, navigate);
 }

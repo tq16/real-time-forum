@@ -1,3 +1,5 @@
+import { renderCreatePost } from "./createPost.js";
+
 export async function renderDashboard(app, navigate) {
   app.innerHTML = "";
 
@@ -28,8 +30,68 @@ export async function renderDashboard(app, navigate) {
   createPostBtn.id = "createPostBtn";
 
   createPostBtn.addEventListener("click", () => {
-    navigate("createPost");
+    const modal = makeCreatePostModal();
+    document.body.appendChild(modal.overlay);
+    modal.open();
   });
+
+  // Modal wrapper that mounts the existing `renderCreatePost` into a modal
+  function makeCreatePostModal() {
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+
+    const container = document.createElement("div");
+    container.className = "modal create-post-modal";
+    overlay.appendChild(container);
+
+    function close() {
+      overlay.remove();
+      window.removeEventListener("keydown", onKey);
+    }
+
+    function onKey(e) {
+      if (e.key === "Escape") close();
+    }
+
+    // Provide a navigate function that closes the modal when returning to dashboard
+    function modalNavigate(page) {
+      if (page === "dashboard") {
+        close();
+        return;
+      }
+      // fallback to app-level navigation for other pages
+      navigate(page);
+    }
+
+    // mount the existing page renderer into the modal container
+    renderCreatePost(container);
+
+    // close modal when a post is created or when navigate:dashboard event fired
+    function onPostCreated() {
+      close();
+    }
+    function onNavigateDashboard() {
+      close();
+    }
+    window.addEventListener("post:created", onPostCreated);
+    window.addEventListener("navigate:dashboard", onNavigateDashboard);
+
+    // ensure we clean up listeners when modal closed
+    const origClose = close;
+    close = () => {
+      window.removeEventListener("post:created", onPostCreated);
+      window.removeEventListener("navigate:dashboard", onNavigateDashboard);
+      origClose();
+    };
+
+    return {
+      overlay,
+      open() {
+        window.addEventListener("keydown", onKey);
+      },
+      close,
+    };
+  }
 
   topBar.appendChild(info);
   topBar.appendChild(title);

@@ -1,5 +1,5 @@
 // 🖕
-export function renderCreatePost(app, navigate) {
+export function renderCreatePost(app) {
   app.innerHTML = "";
 
   const container = document.createElement("div");
@@ -7,15 +7,31 @@ export function renderCreatePost(app, navigate) {
 
   const card = document.createElement("div");
   card.className = "card";
+  // ensure card is positioned for absolute placement of close icon
+  card.style.position = "relative";
 
   const title = document.createElement("h1");
   title.textContent = "Create Post (Test)";
 
   const backBtn = document.createElement("button");
-  backBtn.className = "btn secondary";
-  backBtn.textContent = "← Back to Dashboard";
+  backBtn.className = "close-btn";
   backBtn.type = "button";
-  backBtn.addEventListener("click", () => navigate("dashboard"));
+  backBtn.setAttribute("aria-label", "Close");
+  backBtn.textContent = "✖";
+  // style as an icon in the top-right of the card
+  backBtn.style.position = "absolute";
+  backBtn.style.top = "8px";
+  backBtn.style.right = "8px";
+  backBtn.style.border = "none";
+  backBtn.style.background = "transparent";
+  backBtn.style.fontSize = "18px";
+  backBtn.style.cursor = "pointer";
+  backBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    try {
+      window.dispatchEvent(new CustomEvent("navigate:dashboard"));
+    } catch {}
+  });
 
   // form
   const form = document.createElement("form");
@@ -101,6 +117,11 @@ export function renderCreatePost(app, navigate) {
         // reset fields (optional)
         postTitle.value = "";
         content.value = "";
+        // notify listeners that a post was created (modal wrapper will close)
+        try {
+          window.dispatchEvent(new CustomEvent("post:created"));
+          window.dispatchEvent(new CustomEvent("navigate:dashboard"));
+        } catch {}
       }
     } catch (err) {
       result.textContent = "Server error. Is Go running?";
