@@ -1,4 +1,10 @@
 export function renderRegister(app, navigate) {
+  const container = document.createElement("div");
+  container.className = "auth-grid";
+
+  const card = document.createElement("div");
+  card.className = "card auth-card";
+
   const title = document.createElement("h1");
   title.textContent = "Welcome";
 
@@ -27,7 +33,7 @@ export function renderRegister(app, navigate) {
   age.required = true;
 
   const gender = document.createElement("select");
-  ["Select...", "Male", "Female", "Other"].forEach(g => {
+  ["Select...", "Male", "Female", "Other"].forEach((g) => {
     const opt = document.createElement("option");
     opt.value = g === "Select..." ? "" : g;
     opt.textContent = g;
@@ -37,21 +43,30 @@ export function renderRegister(app, navigate) {
 
   const createBtn = document.createElement("button");
   createBtn.textContent = "Create Account";
+  createBtn.className = "btn";
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
   backBtn.textContent = "Back to Login";
+  backBtn.className = "btn-secondary";
 
   const result = document.createElement("div");
 
   form.append(
-    nickname, email, password,
-    firstName, lastName,
-    age, gender,
-    createBtn, backBtn
+    nickname,
+    email,
+    password,
+    firstName,
+    lastName,
+    age,
+    gender,
+    createBtn,
+    backBtn
   );
 
-  app.append(title, subtitle, form, result);
+  card.append(title, subtitle, form, result);
+  container.appendChild(card);
+  app.appendChild(container);
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -61,46 +76,43 @@ export function renderRegister(app, navigate) {
       return;
     }
 
-   
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
 
-  if (!gender.value) {
-    result.textContent = "Please select gender.";
-    return;
-  }
+      if (!gender.value) {
+        result.textContent = "Please select gender.";
+        return;
+      }
 
-  result.textContent = "Creating account...";
+      result.textContent = "Creating account...";
 
-  const payload = {
-    nickname: nickname.value.trim(),
-    email: email.value.trim(),
-    password: password.value,
-    firstName: firstName.value.trim(),
-    lastName: lastName.value.trim(),
-    age: Number(age.value),
-    gender: gender.value
-  };
+      const payload = {
+        nickname: nickname.value.trim(),
+        email: email.value.trim(),
+        password: password.value,
+        firstName: firstName.value.trim(),
+        lastName: lastName.value.trim(),
+        age: Number(age.value),
+        gender: gender.value,
+      };
 
-  try {
-    const res = await fetch("/api/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      try {
+        const res = await fetch("/api/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await res.json();
+        result.textContent = data.message;
+
+        if (res.ok) {
+          setTimeout(() => navigate("login"), 800);
+        }
+      } catch (err) {
+        result.textContent = "Server error. Is Go running?";
+      }
     });
-
-    const data = await res.json();
-    result.textContent = data.message;
-
-    if (res.ok) {
-      setTimeout(() => navigate("login"), 800);
-    }
-  } catch (err) {
-    result.textContent = "Server error. Is Go running?";
-  }
-});
-
-
   });
 
   backBtn.addEventListener("click", () => {

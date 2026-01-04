@@ -261,6 +261,19 @@ func main() {
 	mux.HandleFunc("/api/login", loginHandlerDB(db))
 	mux.HandleFunc("/api/me", meHandler(db))
 	mux.HandleFunc("/api/logout", logoutHandler(db))
+	mux.HandleFunc("/api/posts", func(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		getPostsHandler(db)(w, r)
+		return
+	}
+	if r.Method == http.MethodPost {
+		createPostHandler(db)(w, r)
+		return
+	}
+	writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use GET or POST"})
+})
+
+	mux.HandleFunc("/ws", wsHandler) // send the connection to the upgrader 
 
 	// serve frontend
 	fileServer := http.FileServer(http.Dir("./public"))

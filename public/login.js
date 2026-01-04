@@ -1,7 +1,11 @@
-
-
 export function renderLogin(app, navigate) {
   app.innerHTML = "";
+
+  const container = document.createElement("div");
+  container.className = "auth-grid";
+
+  const card = document.createElement("div");
+  card.className = "card auth-card";
 
   const title = document.createElement("h1");
   title.textContent = "Welcome";
@@ -22,15 +26,19 @@ export function renderLogin(app, navigate) {
 
   const loginBtn = document.createElement("button");
   loginBtn.textContent = "Login";
+  loginBtn.className = "btn";
 
   const registerBtn = document.createElement("button");
   registerBtn.type = "button";
   registerBtn.textContent = "Register";
+  registerBtn.className = "btn-secondary";
 
   const result = document.createElement("div");
 
   form.append(userInput, passInput, loginBtn);
-  app.append(title, subtitle, form, registerBtn, result);
+  card.append(title, subtitle, form, registerBtn, result);
+  container.appendChild(card);
+  app.appendChild(container);
 
   // LOGIN
   form.addEventListener("submit", async (e) => {
@@ -49,7 +57,6 @@ export function renderLogin(app, navigate) {
 
       const data = await res.json();
       console.log(data);
-      
 
       if (!res.ok) {
         result.textContent = data.message;
@@ -60,11 +67,9 @@ export function renderLogin(app, navigate) {
       // showLoggedInView(app, navigate);
       // console.log("click");
       navigate("dashboard");
-
-
     } catch {
       console.error("Server error. Is Go running?");
-      return
+      return;
       // result.textContent = ;
     }
   });
@@ -73,7 +78,6 @@ export function renderLogin(app, navigate) {
     navigate("register");
   });
 }
-
 
 // ✅ go to dashboard page
 // navigate("dashboard");
