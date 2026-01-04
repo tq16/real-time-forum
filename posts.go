@@ -102,15 +102,10 @@ func createPostHandler(db *sql.DB) http.HandlerFunc {
 }
 
 // postActionHandler handles POST /api/posts/{id}/like and /api/posts/{id}/dislike
+// and GET/POST /api/posts/{id}/comments
 func postActionHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// only POST supported
-		if r.Method != http.MethodPost {
-			writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use POST"})
-			return
-		}
-
-		// path: /api/posts/{id}/like
+		// path: /api/posts/{id}/action
 		path := strings.TrimPrefix(r.URL.Path, "/api/posts/")
 		parts := strings.Split(path, "/")
 		if len(parts) < 2 {
@@ -126,21 +121,9 @@ func postActionHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		// must be logged in
-		c, err := r.Cookie("session_token")
-		if err != nil || c.Value == "" {
-			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
-			return
-		}
-		userID, err := GetUserIDBySessionToken(db, c.Value)
-		if err != nil {
-			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
-			return
-		}
-
-		// comments endpoint: /api/posts/{id}/comments
+		// comments endpoint: /api/posts/{id}/comments (allows GET and POST)
 		if action == "comments" {
-			// GET -> list comments, POST -> create comment
+			// GET -> list comments (no auth required)
 			if r.Method == http.MethodGet {
 				comments, err := GetCommentsForPost(db, postID)
 				if err != nil {
@@ -151,21 +134,32 @@ func postActionHandler(db *sql.DB) http.HandlerFunc {
 				return
 			}
 
+			// POST -> create comment (requires auth)
 			if r.Method == http.MethodPost {
-				// must be logged in (userID already determined)
+				// must be logged in
+				c, err := r.Cookie("session_token")
+				if err != nil || c.Value == "" {
+					writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+					return
+				}
+				userID, err := GetUserIDBySessionToken(db, c.Value)
+				if err != nil {
+					writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+					return
+				}
+
 				var payload struct {
-					Title string `json:"title"`
-					Text  string `json:"text"`
+					Text string `json:"text"`
 				}
 				if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 					writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Invalid JSON"})
 					return
 				}
-				if payload.Title == "" || payload.Text == "" {
+				if payload.Text == "" {
 					writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Missing fields"})
 					return
 				}
-				commentID, nickname, createdAt, err := CreateComment(db, userID, postID, payload.Title, payload.Text)
+				commentID, nickname, createdAt, err := CreateComment(db, userID, postID, payload.Text)
 				if err != nil {
 					writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not create comment"})
 					return
@@ -179,6 +173,25 @@ func postActionHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
+		// like/dislike endpoints (require POST and auth)
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use POST"})
+			return
+		}
+
+		// must be logged in
+		c, err := r.Cookie("session_token")
+		if err != nil || c.Value == "" {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+		userID, err := GetUserIDBySessionToken(db, c.Value)
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+
+		// validate action is like or dislike
 		if action != "like" && action != "dislike" {
 			writeJSON(w, http.StatusNotFound, APIResponse{OK: false, Message: "Unknown action"})
 			return

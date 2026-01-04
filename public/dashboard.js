@@ -1,4 +1,5 @@
 import { renderCreatePost } from "./createPost.js";
+import { PostCard } from "./postsCard.js";
 
 export async function renderDashboard(app, navigate) {
   app.innerHTML = "";
@@ -38,10 +39,10 @@ export async function renderDashboard(app, navigate) {
   // Modal wrapper that mounts the existing `renderCreatePost` into a modal
   function makeCreatePostModal() {
     const overlay = document.createElement("div");
-    overlay.className = "modal-overlay";
+    overlay.className = "create-post-modal";
 
     const container = document.createElement("div");
-    container.className = "modal create-post-modal";
+    container.className = "create-post-card";
     overlay.appendChild(container);
 
     function close() {
@@ -173,114 +174,77 @@ export async function renderDashboard(app, navigate) {
   // =========================
   // ✅ (new) helper: render 1 post
   // =========================
-  function renderPost(p) {
-    const item = document.createElement("div");
-    item.className = "post-item";
-    item.dataset.postId = p.id || p.ID || p.Id || 0;
+  // posts are rendered by `PostCard` from `postsCard.js`
 
-    // Minimal display using your backend fields:
-    // GET /api/posts returns: nickname, category, title, content, createdAt
-    item.innerHTML = `
-      <div style="flex:1">
-        <div class="row" style="justify-content:space-between;">
-          <div>
-            <span class="badge">${p.category}</span>
-            <span class="muted-sm">by <b>${p.nickname}</b></span>
-          </div>
-          <div class="muted-sm">${p.createdAt || ""}</div>
-        </div>
-        <h3 style="margin:10px 0 6px 0;">${p.title}</h3>
-        <div class="muted">${p.content}</div>
-      </div>
-    `;
+  // Make posts clickable: open modal with post details
+  function makePostModal(p) {
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    overlay.style.position = "fixed";
+    overlay.style.top = 0;
+    overlay.style.left = 0;
+    overlay.style.width = "100%";
+    overlay.style.height = "100%";
+    overlay.style.display = "flex";
+    overlay.style.alignItems = "center";
+    overlay.style.justifyContent = "center";
+    overlay.style.background = "rgba(0,0,0,0.45)";
+    overlay.style.zIndex = 9999;
 
-    // reactions area (like / dislike)
-    const actions = document.createElement("div");
-    actions.className = "row";
+    const dialog = document.createElement("div");
+    dialog.className = "modal post-modal";
+    dialog.style.background = "#fff";
+    dialog.style.padding = "18px";
+    dialog.style.borderRadius = "8px";
+    dialog.style.minWidth = "320px";
+    dialog.style.maxWidth = "800px";
+    dialog.style.boxShadow = "0 8px 24px rgba(0,0,0,0.2)";
+    dialog.style.position = "relative";
+    overlay.appendChild(dialog);
 
-    const likeBtn = document.createElement("button");
-    likeBtn.className = "reaction-btn";
-    likeBtn.type = "button";
-    likeBtn.innerHTML = `👍 <span class="count">0</span>`;
-    likeBtn.dataset.postId = p.id || p.ID || p.Id || 0;
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "close-btn";
+    closeBtn.textContent = "✖";
+    closeBtn.style.position = "absolute";
+    closeBtn.style.top = "8px";
+    closeBtn.style.right = "8px";
+    closeBtn.style.border = "none";
+    closeBtn.style.background = "transparent";
+    closeBtn.style.cursor = "pointer";
 
-    const dislikeBtn = document.createElement("button");
-    dislikeBtn.className = "reaction-btn";
-    dislikeBtn.type = "button";
-    dislikeBtn.innerHTML = `👎 <span class="count">0</span>`;
-    dislikeBtn.dataset.postId = p.id || p.ID || p.Id || 0;
+    const titleEl = document.createElement("h2");
+    titleEl.textContent = p.title;
 
-    // initialize counts and active state from backend-provided fields
-    try {
-      const likes = Number(p.likes || p.Likes || 0);
-      const dislikes = Number(p.dislikes || p.Dislikes || 0);
-      likeBtn.querySelector(".count").textContent = likes;
-      dislikeBtn.querySelector(".count").textContent = dislikes;
-      if (p.youLiked || p.youLiked === true || p.YouLiked === true)
-        likeBtn.classList.add("active");
-      if (p.youDisliked || p.youDisliked === true || p.YouDisliked === true)
-        dislikeBtn.classList.add("active");
-    } catch (err) {
-      // ignore if fields missing
+    const meta = document.createElement("div");
+    meta.className = "muted-sm";
+    meta.textContent = `${p.category} • by ${p.nickname} • ${
+      p.createdAt || ""
+    }`;
+
+    const contentEl = document.createElement("div");
+    contentEl.style.whiteSpace = "pre-wrap";
+    contentEl.style.marginTop = "12px";
+    contentEl.textContent = p.content;
+
+    dialog.append(closeBtn, titleEl, meta, contentEl);
+
+    function close() {
+      overlay.remove();
+      window.removeEventListener("keydown", onKey);
     }
-
-    actions.append(likeBtn, dislikeBtn);
-    item.appendChild(actions);
-
-    // click handlers: try backend first, otherwise optimistic toggle
-    likeBtn.addEventListener("click", async () => {
-      const id = p.id || p.ID || pIdFromPost(p);
-      try {
-        const res = await fetch(`/api/posts/${id}/like`, { method: "POST" });
-        if (res.ok) {
-          const data = await res.json();
-          const n = data.likes ?? data.likeCount ?? 0;
-          likeBtn.querySelector(".count").textContent = n;
-          dislikeBtn.querySelector(".count").textContent = data.dislikes ?? 0;
-          likeBtn.classList.toggle("active", !!data.youLiked);
-          dislikeBtn.classList.toggle("active", !!data.youDisliked);
-          return;
-        }
-      } catch (err) {
-        // ignore, fall back to optimistic
-      }
-
-      // optimistic toggle if backend unavailable
-      const cur = Number(likeBtn.querySelector(".count").textContent || 0);
-      const isActive = likeBtn.classList.toggle("active");
-      likeBtn.querySelector(".count").textContent = isActive
-        ? cur + 1
-        : Math.max(0, cur - 1);
-    });
-
-    dislikeBtn.addEventListener("click", async () => {
-      const id = p.id || p.ID || pIdFromPost(p);
-      try {
-        const res = await fetch(`/api/posts/${id}/dislike`, { method: "POST" });
-        if (res.ok) {
-          const data = await res.json();
-          dislikeBtn.querySelector(".count").textContent =
-            data.dislikes ?? data.dislikeCount ?? 0;
-          likeBtn.querySelector(".count").textContent = data.likes ?? 0;
-          dislikeBtn.classList.toggle("active", !!data.youDisliked);
-          likeBtn.classList.toggle("active", !!data.youLiked);
-          return;
-        }
-      } catch (err) {
-        // ignore
-      }
-
-      const cur = Number(dislikeBtn.querySelector(".count").textContent || 0);
-      const isActive = dislikeBtn.classList.toggle("active");
-      dislikeBtn.querySelector(".count").textContent = isActive
-        ? cur + 1
-        : Math.max(0, cur - 1);
-    });
-
-    function pIdFromPost(obj) {
-      return obj.id || obj.ID || obj.Id || 0;
+    function onKey(e) {
+      if (e.key === "Escape") close();
     }
-    return item;
+    closeBtn.addEventListener("click", close);
+
+    return {
+      overlay,
+      open() {
+        window.addEventListener("keydown", onKey);
+      },
+      close,
+    };
   }
 
   // =========================
@@ -294,7 +258,7 @@ export async function renderDashboard(app, navigate) {
       postsStatus.textContent = "Could not load posts";
     } else {
       postsList.innerHTML = ""; // clear
-      data.posts.forEach((p) => postsList.appendChild(renderPost(p)));
+      data.posts.forEach((p) => postsList.appendChild(PostCard(p, postsList)));
       postsStatus.textContent = `Loaded ${data.posts.length} posts`;
     }
   } catch {
@@ -321,7 +285,7 @@ export async function renderDashboard(app, navigate) {
 
         if (msg.type === "new_post" && msg.post) {
           // ✅ show the new post instantly at the top for ALL users
-          postsList.prepend(renderPost(msg.post));
+          postsList.prepend(PostCard(msg.post, postsList));
         }
 
         // reaction updates: update counts in-place

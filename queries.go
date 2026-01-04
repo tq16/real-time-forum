@@ -260,13 +260,12 @@ type Comment struct {
 	PostID    int    `json:"postId"`
 	UserID    int    `json:"userId"`
 	Nickname  string `json:"nickname"`
-	Title     string `json:"title"`
 	Text      string `json:"text"`
 	CreatedAt string `json:"createdAt"`
 }
 
-func CreateComment(db *sql.DB, userID, postID int, title, text string) (commentID int64, nickname, createdAt string, err error) {
-	res, err := db.Exec(`INSERT INTO comments (post_id, user_id, title, text) VALUES (?, ?, ?, ?)`, postID, userID, title, text)
+func CreateComment(db *sql.DB, userID, postID int, text string) (commentID int64, nickname, createdAt string, err error) {
+	res, err := db.Exec(`INSERT INTO comments (post_id, user_id, text) VALUES (?, ?, ?)`, postID, userID, text)
 	if err != nil {
 		return
 	}
@@ -279,7 +278,7 @@ func CreateComment(db *sql.DB, userID, postID int, title, text string) (commentI
 }
 
 func GetCommentsForPost(db *sql.DB, postID int) ([]Comment, error) {
-	rows, err := db.Query(`SELECT c.id, c.post_id, c.user_id, u.nickname, c.title, c.text, c.created_at FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? ORDER BY c.id ASC`, postID)
+	rows, err := db.Query(`SELECT c.id, c.post_id, c.user_id, u.nickname, c.text, c.created_at FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? ORDER BY c.id ASC`, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +286,7 @@ func GetCommentsForPost(db *sql.DB, postID int) ([]Comment, error) {
 	var out []Comment
 	for rows.Next() {
 		var c Comment
-		if err := rows.Scan(&c.ID, &c.PostID, &c.UserID, &c.Nickname, &c.Title, &c.Text, &c.CreatedAt); err == nil {
+		if err := rows.Scan(&c.ID, &c.PostID, &c.UserID, &c.Nickname, &c.Text, &c.CreatedAt); err == nil {
 			out = append(out, c)
 		}
 	}

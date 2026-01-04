@@ -6,26 +6,16 @@ export function renderCreatePost(app) {
   container.className = "site";
 
   const card = document.createElement("div");
-  card.className = "card";
-  // ensure card is positioned for absolute placement of close icon
-  card.style.position = "relative";
+  card.className = "create-post-card";
 
   const title = document.createElement("h1");
-  title.textContent = "Create Post (Test)";
+  title.textContent = "Create Post";
 
   const backBtn = document.createElement("button");
-  backBtn.className = "close-btn";
+  backBtn.className = "back-btn";
   backBtn.type = "button";
   backBtn.setAttribute("aria-label", "Close");
   backBtn.textContent = "✖";
-  // style as an icon in the top-right of the card
-  backBtn.style.position = "absolute";
-  backBtn.style.top = "8px";
-  backBtn.style.right = "8px";
-  backBtn.style.border = "none";
-  backBtn.style.background = "transparent";
-  backBtn.style.fontSize = "18px";
-  backBtn.style.cursor = "pointer";
   backBtn.addEventListener("click", (e) => {
     e.preventDefault();
     try {
@@ -35,9 +25,7 @@ export function renderCreatePost(app) {
 
   // form
   const form = document.createElement("form");
-  form.style.display = "flex";
-  form.style.flexDirection = "column";
-  form.style.gap = "10px";
+  form.className = "create-post-form";
 
   const category = document.createElement("input");
   category.placeholder = "Category";
@@ -61,8 +49,7 @@ export function renderCreatePost(app) {
 
   // websocket log
   const wsBox = document.createElement("div");
-  wsBox.className = "card";
-  wsBox.style.marginTop = "14px";
+  wsBox.className = "card post-status-box";
 
   const wsTitle = document.createElement("h2");
   wsTitle.textContent = "WebSocket Live Messages";
