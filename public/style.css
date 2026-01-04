@@ -134,6 +134,46 @@ textarea {
   background: var(--danger);
 }
 
+.reaction-btn {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f3f4f6;
+  border: 1px solid #e6e9ef;
+  cursor: pointer;
+}
+.reaction-btn .count {
+  font-weight: 700;
+  margin-left: 6px;
+}
+.reaction-btn.active {
+  background: rgba(37, 99, 235, 0.12);
+  border-color: rgba(37, 99, 235, 0.18);
+}
+
+/* sidebar-card alias (used by JS) */
+.sidebar-card {
+  min-width: 180px;
+}
+
+/* Modal styles (create post modal) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 6, 23, 0.4);
+  z-index: 1000;
+}
+.modal {
+  max-width: 640px;
+  width: 100%;
+  padding: 18px;
+  border-radius: 10px;
+}
 /* Sidebar */
 .sidebar .list {
   display: flex;

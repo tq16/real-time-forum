@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"strings"
 )
 
 type CreatePostRequest struct {
@@ -14,34 +16,18 @@ type CreatePostRequest struct {
 
 func getPostsHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// determine user (optional) to include youLiked/youDisliked
+		userID := 0
+		if c, err := r.Cookie("session_token"); err == nil && c.Value != "" {
+			if uid, err := GetUserIDBySessionToken(db, c.Value); err == nil {
+				userID = uid
+			}
+		}
 
-		rows, err := db.Query(`
-			SELECT p.id, u.nickname, p.category, p.title, p.content, p.created_at
-			FROM posts p
-			JOIN users u ON u.id = p.user_id
-			ORDER BY p.id DESC
-		`)
+		posts, err := GetPostsWithReactions(db, userID)
 		if err != nil {
 			writeJSON(w, 500, APIResponse{OK: false, Message: "Could not load posts"})
 			return
-		}
-		defer rows.Close()
-
-		type Post struct {
-			ID        int    `json:"id"`
-			Nickname  string `json:"nickname"`
-			Category  string `json:"category"`
-			Title     string `json:"title"`
-			Content   string `json:"content"`
-			CreatedAt string `json:"createdAt"`
-		}
-
-		posts := []Post{}
-		for rows.Next() {
-			var p Post
-			if err := rows.Scan(&p.ID, &p.Nickname, &p.Category, &p.Title, &p.Content, &p.CreatedAt); err == nil {
-				posts = append(posts, p)
-			}
 		}
 
 		writeJSON(w, 200, map[string]any{
@@ -52,16 +38,7 @@ func getPostsHandler(db *sql.DB) http.HandlerFunc {
 }
 
 // get logged-in user id from session cookie
-func getUserIDFromSession(db *sql.DB, r *http.Request) (int, error) {
-	c, err := r.Cookie("session_token")
-	if err != nil || c.Value == "" {
-		return 0, sql.ErrNoRows
-	}
-
-	var userID int
-	err = db.QueryRow(`SELECT user_id FROM sessions WHERE token = ?`, c.Value).Scan(&userID)
-	return userID, err
-}
+// replaced by GetUserIDBySessionToken in queries.go
 
 func createPostHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -73,7 +50,12 @@ func createPostHandler(db *sql.DB) http.HandlerFunc {
 		}
 
 		// must be logged in
-		userID, err := getUserIDFromSession(db, r)
+		c, err := r.Cookie("session_token")
+		if err != nil || c.Value == "" {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+		userID, err := GetUserIDBySessionToken(db, c.Value)
 		if err != nil {
 			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
 			return
@@ -92,27 +74,12 @@ func createPostHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		// insert into DB
-		res, err := db.Exec(`
-			INSERT INTO posts (user_id, category, title, content)
-			VALUES (?, ?, ?, ?)
-		`, userID, req.Category, req.Title, req.Content)
-
+		// insert into DB (centralized in queries.go)
+		postID, nickname, createdAt, err := InsertPost(db, userID, req.Category, req.Title, req.Content)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not create post"})
 			return
 		}
-
-		postID, _ := res.LastInsertId()
-
-		// (optional) get nickname + created_at for UI
-		var nickname, createdAt string
-		_ = db.QueryRow(`
-			SELECT u.nickname, p.created_at
-			FROM posts p
-			JOIN users u ON u.id = p.user_id
-			WHERE p.id = ?
-		`, postID).Scan(&nickname, &createdAt)
 
 		// ✅ broadcast to everyone connected
 		hub.Broadcast(map[string]any{
@@ -132,4 +99,113 @@ func createPostHandler(db *sql.DB) http.HandlerFunc {
 		writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Post created ✅"})
 	}
 
+}
+
+// postActionHandler handles POST /api/posts/{id}/like and /api/posts/{id}/dislike
+func postActionHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// only POST supported
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use POST"})
+			return
+		}
+
+		// path: /api/posts/{id}/like
+		path := strings.TrimPrefix(r.URL.Path, "/api/posts/")
+		parts := strings.Split(path, "/")
+		if len(parts) < 2 {
+			writeJSON(w, http.StatusNotFound, APIResponse{OK: false, Message: "Not found"})
+			return
+		}
+
+		idStr := parts[0]
+		action := parts[1]
+		postID, err := strconv.Atoi(idStr)
+		if err != nil || postID <= 0 {
+			writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Invalid post id"})
+			return
+		}
+
+		// must be logged in
+		c, err := r.Cookie("session_token")
+		if err != nil || c.Value == "" {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+		userID, err := GetUserIDBySessionToken(db, c.Value)
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+
+		// comments endpoint: /api/posts/{id}/comments
+		if action == "comments" {
+			// GET -> list comments, POST -> create comment
+			if r.Method == http.MethodGet {
+				comments, err := GetCommentsForPost(db, postID)
+				if err != nil {
+					writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not load comments"})
+					return
+				}
+				writeJSON(w, http.StatusOK, map[string]any{"ok": true, "comments": comments})
+				return
+			}
+
+			if r.Method == http.MethodPost {
+				// must be logged in (userID already determined)
+				var payload struct {
+					Title string `json:"title"`
+					Text  string `json:"text"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+					writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Invalid JSON"})
+					return
+				}
+				if payload.Title == "" || payload.Text == "" {
+					writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Missing fields"})
+					return
+				}
+				commentID, nickname, createdAt, err := CreateComment(db, userID, postID, payload.Title, payload.Text)
+				if err != nil {
+					writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not create comment"})
+					return
+				}
+				// return created comment meta
+				writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": commentID, "nickname": nickname, "createdAt": createdAt})
+				return
+			}
+
+			writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use GET or POST"})
+			return
+		}
+
+		if action != "like" && action != "dislike" {
+			writeJSON(w, http.StatusNotFound, APIResponse{OK: false, Message: "Unknown action"})
+			return
+		}
+
+		likes, dislikes, youLiked, youDisliked, err := ToggleReaction(db, userID, postID, action)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not update reaction"})
+			return
+		}
+
+		// Broadcast reaction update to connected clients so counts refresh in real-time
+		hub.Broadcast(map[string]any{
+			"type": "reaction_update",
+			"post": map[string]any{
+				"id":       postID,
+				"likes":    likes,
+				"dislikes": dislikes,
+			},
+		})
+
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":          true,
+			"likes":       likes,
+			"dislikes":    dislikes,
+			"youLiked":    youLiked,
+			"youDisliked": youDisliked,
+		})
+	}
 }

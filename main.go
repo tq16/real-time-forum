@@ -112,11 +112,7 @@ func registerHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		_, err = db.Exec(`
-	INSERT INTO users (nickname, age, gender, first_name, last_name, email, password)
-	VALUES (?, ?, ?, ?, ?, ?, ?)
-`, req.Nickname, req.Age, req.Gender, req.FirstName, req.LastName, req.Email, string(hashed))
-
+		err = CreateUser(db, req.Nickname, req.Age, req.Gender, req.FirstName, req.LastName, req.Email, string(hashed))
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Nickname or email already exists"})
 			return
@@ -148,11 +144,7 @@ func loginHandlerDB(db *sql.DB) http.HandlerFunc {
 		// Get user id + hashed password by nickname OR email
 		var userID int
 		var storedHash string
-		err := db.QueryRow(
-			`SELECT id, password FROM users WHERE nickname = ? OR email = ?`,
-			req.Username, req.Username,
-		).Scan(&userID, &storedHash)
-
+		userID, storedHash, err := GetUserIDAndHashByUsername(db, req.Username)
 		if err != nil {
 			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "User not found. Please register first."})
 			return
@@ -166,23 +158,9 @@ func loginHandlerDB(db *sql.DB) http.HandlerFunc {
 
 		// Create session token
 		token := uuid.NewString()
-		var exist int
-		var flag = false
-		err = db.QueryRow("SELECT user_id FROM sessions WHERE user_id = ?", userID).Scan(&exist)
-		if err == nil && exist > 0 {
-			_, err = db.Exec(`UPDATE sessions SET (token) = ? WHERE user_id = ?`, token, userID)
-			if err != nil {
-				writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not update session"})
-				return
-			}
-			flag = true
-		}
-		if !flag {
-			_, err = db.Exec(`INSERT INTO sessions (token, user_id) VALUES (?, ?)`, token, userID)
-			if err != nil {
-				writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not create session"})
-				return
-			}
+		if err := UpsertSession(db, userID, token); err != nil {
+			writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not create session"})
+			return
 		}
 
 		// Set cookie
@@ -209,13 +187,7 @@ func meHandler(db *sql.DB) http.HandlerFunc {
 		}
 
 		var nickname string
-		err = db.QueryRow(`
-			SELECT u.nickname
-			FROM sessions s
-			JOIN users u ON u.id = s.user_id
-			WHERE s.token = ?
-		`, c.Value).Scan(&nickname)
-
+		nickname, err = GetNicknameBySessionToken(db, c.Value)
 		if err != nil {
 			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
 			return
@@ -235,7 +207,7 @@ func logoutHandler(db *sql.DB) http.HandlerFunc {
 		log.Println(c.Value)
 		if err == nil && c.Value != "" {
 
-			_, _ = db.Exec(`DELETE FROM sessions WHERE token = ?`, c.Value)
+			_ = DeleteSessionByToken(db, c.Value)
 		}
 
 		// Delete cookie in browser
@@ -255,6 +227,11 @@ func main() {
 	db := initDB()
 	defer db.Close()
 
+	// ensure reactions table exists (core schema created by db.go)
+	if err := EnsureReactionsTable(db); err != nil {
+		log.Fatal("could not ensure reactions table:", err)
+	}
+
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/api/register", registerHandler(db))
@@ -262,18 +239,20 @@ func main() {
 	mux.HandleFunc("/api/me", meHandler(db))
 	mux.HandleFunc("/api/logout", logoutHandler(db))
 	mux.HandleFunc("/api/posts", func(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
-		getPostsHandler(db)(w, r)
-		return
-	}
-	if r.Method == http.MethodPost {
-		createPostHandler(db)(w, r)
-		return
-	}
-	writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use GET or POST"})
-})
+		if r.Method == http.MethodGet {
+			getPostsHandler(db)(w, r)
+			return
+		}
+		if r.Method == http.MethodPost {
+			createPostHandler(db)(w, r)
+			return
+		}
+		writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use GET or POST"})
+	})
 
-	mux.HandleFunc("/ws", wsHandler) // send the connection to the upgrader 
+	mux.HandleFunc("/api/posts/", postActionHandler(db))
+
+	mux.HandleFunc("/ws", wsHandler) // send the connection to the upgrader
 
 	// serve frontend
 	fileServer := http.FileServer(http.Dir("./public"))
