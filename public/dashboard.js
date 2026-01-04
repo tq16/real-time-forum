@@ -22,6 +22,7 @@ export async function renderDashboard(app, navigate) {
   profileBtn.type = "button";
   profileBtn.id = "profileBtn";
 
+<<<<<<< HEAD
   const createPostBtn = document.createElement("button"); // ✅ go to create post page
   createPostBtn.textContent = "Create Post";
   createPostBtn.type = "button";
@@ -35,6 +36,11 @@ export async function renderDashboard(app, navigate) {
   topBar.appendChild(title);
   topBar.appendChild(profileBtn);
   topBar.appendChild(createPostBtn);
+=======
+  topBar.appendChild(info);
+  topBar.appendChild(title);
+  topBar.appendChild(profileBtn);
+>>>>>>> ec68119d26082d1571fc3eb73e6b6c0f561235cd
   topBar.appendChild(logoutBtn);
 
   // ✅ Attach logout handler immediately (before await)
@@ -73,6 +79,7 @@ export async function renderDashboard(app, navigate) {
 
   const postsGrid = document.createElement("div");
   postsGrid.className = "posts-grid card";
+<<<<<<< HEAD
   // ❌ (changed) was "POSTS" text only
   // ✅ (new) we will render a list of posts inside it
   postsGrid.textContent = "";
@@ -95,6 +102,9 @@ export async function renderDashboard(app, navigate) {
   postsGrid.appendChild(postsTitle);
   postsGrid.appendChild(postsStatus);
   postsGrid.appendChild(postsList);
+=======
+  postsGrid.textContent = "POSTS";
+>>>>>>> ec68119d26082d1571fc3eb73e6b6c0f561235cd
 
   const users = document.createElement("div");
   users.className = "sidebar-card";
@@ -106,6 +116,7 @@ export async function renderDashboard(app, navigate) {
   layout.appendChild(postsGrid);
 
   app.appendChild(layout);
+<<<<<<< HEAD
 
   // =========================
   // ✅ (new) helper: render 1 post
@@ -183,4 +194,6 @@ export async function renderDashboard(app, navigate) {
   } catch {
     postsStatus.textContent += " • WS failed ⚠️";
   }
+=======
+>>>>>>> ec68119d26082d1571fc3eb73e6b6c0f561235cd
 }

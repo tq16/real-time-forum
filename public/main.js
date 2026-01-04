@@ -11,9 +11,14 @@ export function navigate(page) {
 
   if (page === "login") return renderLogin(app, navigate);
   if (page === "register") return renderRegister(app, navigate);
+<<<<<<< HEAD
   if (page === "dashboard") return renderDashboard(app, navigate);
   if (page === "createPost") return renderCreatePost(app, navigate);
   if (page === "profile") return renderProfile(app, navigate);
+=======
+  if (page === "dashboard") return renderDashboard(app , navigate);
+  if (page == "profile") return renderProfile(app, navigate);
+>>>>>>> ec68119d26082d1571fc3eb73e6b6c0f561235cd
 
   return renderLogin(app, navigate);
 }
