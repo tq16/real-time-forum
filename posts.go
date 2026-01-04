@@ -11,6 +11,7 @@ type CreatePostRequest struct {
 	Title    string `json:"title"`
 	Content  string `json:"content"`
 }
+
 func getPostsHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
@@ -131,5 +132,4 @@ func createPostHandler(db *sql.DB) http.HandlerFunc {
 		writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Post created ✅"})
 	}
 
-	
 }
