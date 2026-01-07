@@ -179,15 +179,19 @@ func loginHandlerDB(db *sql.DB) http.HandlerFunc {
 
 func meHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-
 		c, err := r.Cookie("session_token")
 		if err != nil || c.Value == "" {
 			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
 			return
 		}
 
-		var nickname string
-		nickname, err = GetNicknameBySessionToken(db, c.Value)
+		userID, err := GetUserIDBySessionToken(db, c.Value)
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+
+		nickname, err := GetNicknameBySessionToken(db, c.Value)
 		if err != nil {
 			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
 			return
@@ -196,9 +200,11 @@ func meHandler(db *sql.DB) http.HandlerFunc {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":       true,
 			"nickname": nickname,
+			"userId":   userID,
 		})
 	}
 }
+
 
 func logoutHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -238,6 +244,10 @@ func main() {
 	mux.HandleFunc("/api/login", loginHandlerDB(db))
 	mux.HandleFunc("/api/me", meHandler(db))
 	mux.HandleFunc("/api/logout", logoutHandler(db))
+	mux.HandleFunc("/api/users", usersHandler(db))
+	mux.HandleFunc("/api/chat", chatOpenHandler(db))
+	mux.HandleFunc("/api/chat/send", chatSendHandler(db))
+
 	mux.HandleFunc("/api/posts", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
 			getPostsHandler(db)(w, r)
@@ -252,7 +262,7 @@ func main() {
 
 	mux.HandleFunc("/api/posts/", postActionHandler(db))
 
-	mux.HandleFunc("/ws", wsHandler) // send the connection to the upgrader
+	mux.HandleFunc("/ws", wsHandler(db)) // send the connection to the upgrader
 
 	// serve frontend
 	fileServer := http.FileServer(http.Dir("./public"))

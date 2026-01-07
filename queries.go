@@ -292,3 +292,100 @@ func GetCommentsForPost(db *sql.DB, postID int) ([]Comment, error) {
 	}
 	return out, nil
 }
+
+// --- Users list (for chat sidebar)
+type SimpleUser struct {
+	ID       int    `json:"id"`
+	Nickname string `json:"nickname"`
+}
+
+func ListUsers(db *sql.DB, excludeUserID int) ([]SimpleUser, error) {
+	rows, err := db.Query(`SELECT id, nickname FROM users WHERE id != ? ORDER BY nickname`, excludeUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []SimpleUser
+	for rows.Next() {
+		var u SimpleUser
+		if err := rows.Scan(&u.ID, &u.Nickname); err == nil {
+			out = append(out, u)
+		}
+	}
+	return out, nil
+}
+
+// --- Chat + messages
+func GetOrCreateChat(db *sql.DB, a, b int) (chatID int, err error) {
+	// enforce ordering so (a,b) and (b,a) are same
+	u1, u2 := a, b
+	if u1 > u2 {
+		u1, u2 = u2, u1
+	}
+
+	// try get existing
+	err = db.QueryRow(`SELECT id FROM chats WHERE user1_id = ? AND user2_id = ?`, u1, u2).Scan(&chatID)
+	if err == nil {
+		return chatID, nil
+	}
+	if err != sql.ErrNoRows {
+		return 0, err
+	}
+
+	// create
+	res, err := db.Exec(`INSERT INTO chats (user1_id, user2_id) VALUES (?, ?)`, u1, u2)
+	if err != nil {
+		return 0, err
+	}
+	id64, _ := res.LastInsertId()
+	return int(id64), nil
+}
+
+type ChatMessage struct {
+	ID        int    `json:"id"`
+	ChatID    int    `json:"chatId"`
+	SenderID  int    `json:"senderId"`
+	Text      string `json:"text"`
+	CreatedAt string `json:"createdAt"`
+}
+
+func GetMessages(db *sql.DB, chatID int) ([]ChatMessage, error) {
+	rows, err := db.Query(`SELECT id, chat_id, sender_id, text, created_at FROM messages WHERE chat_id = ? ORDER BY id ASC`, chatID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ChatMessage
+	for rows.Next() {
+		var m ChatMessage
+		if err := rows.Scan(&m.ID, &m.ChatID, &m.SenderID, &m.Text, &m.CreatedAt); err == nil {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
+func InsertMessage(db *sql.DB, chatID, senderID int, text string) (ChatMessage, error) {
+	res, err := db.Exec(
+		`INSERT INTO messages (chat_id, sender_id, text)
+		 VALUES (?, ?, ?)`,
+		chatID, senderID, text,
+	)
+	if err != nil {
+		return ChatMessage{}, err
+	}
+
+	id64, _ := res.LastInsertId()
+
+	var m ChatMessage
+	err = db.QueryRow(
+		`SELECT id, chat_id, sender_id, text, created_at
+		 FROM messages WHERE id = ?`,
+		id64,
+	).Scan(&m.ID, &m.ChatID, &m.SenderID, &m.Text, &m.CreatedAt)
+
+	return m, err
+}
+

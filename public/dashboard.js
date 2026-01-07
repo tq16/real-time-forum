@@ -3,6 +3,12 @@ import { PostCard } from "./postsCard.js";
 
 export async function renderDashboard(app, navigate) {
   app.innerHTML = "";
+  let myNickname = "";
+  let activeChatUser = null; // { id, nickname }
+  let activeChatId = null;
+  let myUserId = null;
+
+
 
   const topBar = document.createElement("div");
   topBar.className = "topbar";
@@ -117,30 +123,228 @@ export async function renderDashboard(app, navigate) {
   });
 
   app.append(topBar);
+// ✅ Sidebar: Users list (click to open chat)
+const usersCard = document.createElement("div");
+usersCard.className = "card sidebar-card";
 
-  // ✅ Now do /api/me (after handler is attached)
+// ✅ Chat card
+const chatCard = document.createElement("div");
+chatCard.className = "card chat-card";
+
+const chatHeader = document.createElement("div");
+chatHeader.className = "chat-header";
+
+const chatWith = document.createElement("div");
+chatWith.className = "chat-with";
+chatWith.textContent = "Select a user to chat";
+
+const chatMeta = document.createElement("div");
+chatMeta.className = "muted-sm";
+chatMeta.textContent = "";
+
+chatHeader.append(chatWith, chatMeta);
+
+const chatMessages = document.createElement("div");
+chatMessages.className = "chat-messages";
+
+const chatForm = document.createElement("form");
+chatForm.className = "chat-form";
+
+chatForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const text = chatInput.value.trim();
+  if (!text) return;
+
+  if (!activeChatUser) {
+    chatStatus.textContent = "Select a user first";
+    return;
+  }
+
+  chatSend.disabled = true;
+  chatStatus.textContent = "Sending...";
+
   try {
-    const res = await fetch("/api/me");
-    const data = await res.json();
+    const res = await fetch("/api/chat/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ toUserId: activeChatUser.id, text }),
+    });
 
-    if (!res.ok) {
-      info.textContent = data.message || "Not logged in";
-      setTimeout(() => navigate("login"), 300);
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      chatStatus.textContent = data.message || "Could not send";
       return;
     }
 
-    info.textContent = `Logged in as ${data.nickname}`;
+    chatInput.value = "";
+    chatStatus.textContent = "";
+    // ✅ don’t append here — WebSocket will deliver it to both users
   } catch {
-    info.textContent = "Server error while loading user.";
-    setTimeout(() => navigate("login"), 300);
+    chatStatus.textContent = "Network error";
+  } finally {
+    chatSend.disabled = false;
   }
+});
 
-  const postsGrid = document.createElement("div");
+
+const chatInput = document.createElement("input");
+chatInput.type = "text";
+chatInput.placeholder = "Type a message...";
+chatInput.autocomplete = "off";
+
+const chatSend = document.createElement("button");
+chatSend.type = "submit";
+chatSend.className = "btn";
+chatSend.textContent = "Send";
+
+const chatStatus = document.createElement("div");
+chatStatus.className = "muted-sm";
+chatStatus.textContent = "";
+
+chatForm.append(chatInput, chatSend);
+chatCard.append(chatHeader, chatMessages, chatForm, chatStatus);
+
+
+const usersTitle = document.createElement("h2");
+usersTitle.textContent = "USERS";
+
+const usersStatus = document.createElement("div");
+usersStatus.className = "muted-sm";
+usersStatus.textContent = "Loading users...";
+
+const usersList = document.createElement("div");
+usersList.className = "users-list";
+
+usersCard.append(usersTitle, usersStatus, usersList);
+
+ const postsGrid = document.createElement("div");
   postsGrid.className = "posts-grid card";
 
   // ❌ (changed) was "POSTS" text only
   // ✅ (new) we will render a list of posts inside it
   postsGrid.textContent = "";
+
+
+const rightCol = document.createElement("div");
+rightCol.className = "right-col";
+rightCol.append(chatCard, postsGrid);
+
+
+const layout = document.createElement("div");
+layout.className = "dashboard-layout";
+layout.append(usersCard, rightCol);
+
+app.appendChild(layout);
+
+async function loadUsers() {
+  usersStatus.textContent = "Loading users...";
+  usersList.innerHTML = "";
+
+  try {
+    const res = await fetch("/api/users");
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      usersStatus.textContent = data.message || "Could not load users";
+      return;
+    }
+
+    usersStatus.textContent = `Found ${data.users.length} users`;
+
+    data.users.forEach((u) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "user-row";
+      btn.textContent = u.nickname;
+
+      btn.addEventListener("click", () => openChat(u));
+
+      usersList.appendChild(btn);
+    });
+  } catch {
+    usersStatus.textContent = "Server error while loading users";
+  }
+}
+
+function scrollChatToBottom() {
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function appendMessage(m) {
+  const row = document.createElement("div");
+  row.className = "chat-row";
+
+  const bubble = document.createElement("div");
+  const isMine = String(m.senderId) === String(myUserId);
+  bubble.className = "chat-bubble " + (isMine ? "out" : "in");
+  bubble.textContent = m.text;
+
+  row.appendChild(bubble);
+  chatMessages.appendChild(row);
+}
+
+async function openChat(u) {
+  activeChatUser = u;
+  chatWith.textContent = `Chat with ${u.nickname}`;
+  chatStatus.textContent = "Loading chat...";
+  chatMessages.innerHTML = "";
+  activeChatId = null;
+
+  try {
+    const res = await fetch(`/api/chat?userId=${encodeURIComponent(u.id)}`);
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      chatStatus.textContent = data.message || "Could not open chat";
+      return;
+    }
+
+    activeChatId = data.chatId;
+    chatMeta.textContent = `Chat #${activeChatId}`;
+    chatStatus.textContent = "";
+
+    (data.messages || []).forEach(appendMessage);
+    scrollChatToBottom();
+  } catch {
+    chatStatus.textContent = "Server error while opening chat";
+  }
+}
+
+// ✅ Now do /api/me (after handler is attached)
+  // ✅ Now do /api/me
+try {
+  const res = await fetch("/api/me");
+  const data = await res.json();
+
+  if (!res.ok) {
+    info.textContent = data.message || "Not logged in";
+    setTimeout(() => navigate("login"), 300);
+    return;
+  }
+
+  // ✅ user is authenticated NOW
+  myNickname = data.nickname;
+  myUserId = data.userId;
+
+  // 🔒 safety check
+  if (!myUserId) {
+    console.error("Missing userId from /api/me");
+    info.textContent = "Session error. Please re-login.";
+    setTimeout(() => navigate("login"), 300);
+    return;
+  }
+
+  info.textContent = `Logged in as ${myNickname}`;
+
+  // ✅ ONLY HERE we load users
+  await loadUsers();
+
+} catch {
+  info.textContent = "Server error while loading user.";
+  setTimeout(() => navigate("login"), 300);
+}
+
 
   // ✅ (new) A title inside the posts card
   const postsTitle = document.createElement("h2");
@@ -161,16 +365,8 @@ export async function renderDashboard(app, navigate) {
   postsGrid.appendChild(postsStatus);
   postsGrid.appendChild(postsList);
 
-  const users = document.createElement("div");
-  users.className = "sidebar-card";
-  users.textContent = "USERS";
 
-  const layout = document.createElement("div");
-  layout.className = "dashboard-layout";
-  layout.appendChild(users);
-  layout.appendChild(postsGrid);
 
-  app.appendChild(layout);
   // =========================
   // ✅ (new) helper: render 1 post
   // =========================
@@ -287,6 +483,16 @@ export async function renderDashboard(app, navigate) {
           // ✅ show the new post instantly at the top for ALL users
           postsList.prepend(PostCard(msg.post, postsList));
         }
+        if (msg.type === "chat_message" && msg.message) {
+          const m = msg.message;
+
+          // show only if the currently opened chat matches
+          if (activeChatId && String(m.chatId) === String(activeChatId)) {
+            appendMessage(m);
+            scrollChatToBottom();
+          }
+        }
+
 
         // reaction updates: update counts in-place
         if (msg.type === "reaction_update" && msg.post && msg.post.id) {

@@ -2,44 +2,63 @@ package main
 
 import (
 	"sync"
+
 	"github.com/gorilla/websocket"
 )
 
-// global websocket hub
 type Hub struct {
-	clients map[*websocket.Conn]bool
+	clients map[int]map[*websocket.Conn]bool // userID -> conns
 	mu      sync.Mutex
 }
 
-// create one shared hub instance
 var hub = &Hub{
-	clients: make(map[*websocket.Conn]bool),
+	clients: make(map[int]map[*websocket.Conn]bool),
 }
 
-// add client
-func (h *Hub) Add(c *websocket.Conn) {
+func (h *Hub) Add(userID int, c *websocket.Conn) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.clients[c] = true
+
+	if h.clients[userID] == nil {
+		h.clients[userID] = make(map[*websocket.Conn]bool)
+	}
+	h.clients[userID][c] = true
 }
 
-// remove client
-func (h *Hub) Remove(c *websocket.Conn) {
+func (h *Hub) Remove(userID int, c *websocket.Conn) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	delete(h.clients, c)
+
+	if h.clients[userID] != nil {
+		delete(h.clients[userID], c)
+		if len(h.clients[userID]) == 0 {
+			delete(h.clients, userID)
+		}
+	}
 }
 
-// broadcast JSON to all clients
-// we can call the borodcast function when any post is created 
+func (h *Hub) SendTo(userID int, v any) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	for c := range h.clients[userID] {
+		if err := c.WriteJSON(v); err != nil {
+			c.Close()
+			delete(h.clients[userID], c)
+		}
+	}
+}
+
 func (h *Hub) Broadcast(v any) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	for c := range h.clients {
-		if err := c.WriteJSON(v); err != nil {
-			c.Close()
-			delete(h.clients, c)
+	for _, conns := range h.clients {
+		for c := range conns {
+			if err := c.WriteJSON(v); err != nil {
+				c.Close()
+				delete(conns, c)
+			}
 		}
 	}
 }

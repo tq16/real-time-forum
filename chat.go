@@ -1,0 +1,108 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"net/http"
+)
+
+// GET /api/chat?userId=123  -> returns chatId + messages
+func chatOpenHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie("session_token")
+		if err != nil || c.Value == "" {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+		me, err := GetUserIDBySessionToken(db, c.Value)
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+
+		otherStr := r.URL.Query().Get("userId")
+		if otherStr == "" {
+			writeJSON(w, 400, APIResponse{OK: false, Message: "Missing userId"})
+			return
+		}
+		var other int
+		_, _ = fmt.Sscanf(otherStr, "%d", &other)
+		if other <= 0 {
+			writeJSON(w, 400, APIResponse{OK: false, Message: "Invalid userId"})
+			return
+		}
+
+		chatID, err := GetOrCreateChat(db, me, other)
+		if err != nil {
+			writeJSON(w, 500, APIResponse{OK: false, Message: "Could not open chat"})
+			return
+		}
+		msgs, err := GetMessages(db, chatID)
+		if err != nil {
+			writeJSON(w, 500, APIResponse{OK: false, Message: "Could not load messages"})
+			return
+		}
+
+		writeJSON(w, 200, map[string]any{"ok": true, "chatId": chatID, "messages": msgs})
+	}
+}
+
+// POST /api/chat/send  { toUserId, text }
+func chatSendHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use POST"})
+			return
+		}
+
+		c, err := r.Cookie("session_token")
+		if err != nil || c.Value == "" {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+		me, err := GetUserIDBySessionToken(db, c.Value)
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+
+		var payload struct {
+			ToUserID int    `json:"toUserId"`
+			Text     string `json:"text"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			writeJSON(w, 400, APIResponse{OK: false, Message: "Invalid JSON"})
+			return
+		}
+		if payload.ToUserID <= 0 || payload.Text == "" {
+			writeJSON(w, 400, APIResponse{OK: false, Message: "Missing fields"})
+			return
+		}
+
+		chatID, err := GetOrCreateChat(db, me, payload.ToUserID)
+		if err != nil {
+			fmt.Println("GetOrCreateChat ERROR:", err)
+			writeJSON(w, 500, APIResponse{OK: false, Message: err.Error()})
+			return
+		}
+
+		msg, err := InsertMessage(db, chatID, me, payload.Text)
+		if err != nil {
+			fmt.Println("InsertMessage ERROR:", err)
+			writeJSON(w, 500, APIResponse{OK: false, Message: err.Error()})
+			return
+}
+
+		
+
+		// ✅ push to BOTH users live
+		hub.SendTo(me, map[string]any{"type": "chat_message", "message": msg})
+		hub.SendTo(payload.ToUserID, map[string]any{"type": "chat_message", "message": msg})
+
+		writeJSON(w, 200, map[string]any{"ok": true})
+	}
+
+}
+
+
