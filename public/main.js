@@ -1,7 +1,7 @@
 import { renderLogin } from "./login.js";
 import { renderRegister } from "./register.js";
 import { renderDashboard } from "./dashboard.js";
-import { renderCreatePost } from "./createPost.js";
+// import { renderCreatePost } from "./createPost.js";
 import { renderProfile } from "./profile.js"; // 🖕
 
 const app = document.getElementById("app");

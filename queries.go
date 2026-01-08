@@ -295,9 +295,32 @@ func GetCommentsForPost(db *sql.DB, postID int) ([]Comment, error) {
 
 // --- Users list (for chat sidebar)
 type SimpleUser struct {
-	ID       int    `json:"id"`
-	Nickname string `json:"nickname"`
+	ID        int    `json:"id"`
+	Nickname  string `json:"nickname"`
 	HasUnread bool   `json:"hasUnread"`
+	IsOnline  bool   `json:"isOnline"`
+}
+
+// GetOnlineUserIDs returns a list of user IDs that have active sessions
+func GetOnlineUserIDs(db *sql.DB) ([]int, error) {
+	rows, err := db.Query(`
+		SELECT DISTINCT user_id FROM sessions
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var onlineUserIDs []int
+	for rows.Next() {
+		var userID int
+		if err := rows.Scan(&userID); err != nil {
+			return nil, err
+		}
+		onlineUserIDs = append(onlineUserIDs, userID)
+	}
+
+	return onlineUserIDs, nil
 }
 
 func ListUsers(db *sql.DB, currentUserID int) ([]SimpleUser, error) {
@@ -320,6 +343,16 @@ func ListUsers(db *sql.DB, currentUserID int) ([]SimpleUser, error) {
 	}
 	defer rows.Close()
 
+	// Get online users from active sessions
+	onlineUserIDs, err := GetOnlineUserIDs(db)
+	if err != nil {
+		return nil, err
+	}
+	onlineMap := make(map[int]bool)
+	for _, uid := range onlineUserIDs {
+		onlineMap[uid] = true
+	}
+
 	var out []SimpleUser
 	for rows.Next() {
 		var u SimpleUser
@@ -328,12 +361,12 @@ func ListUsers(db *sql.DB, currentUserID int) ([]SimpleUser, error) {
 			return nil, err
 		}
 		u.HasUnread = hasUnread == 1
+		u.IsOnline = onlineMap[u.ID]
 		out = append(out, u)
 	}
 
 	return out, nil
 }
-
 
 // --- Chat + messages
 func GetOrCreateChat(db *sql.DB, a, b int) (chatID int, err error) {
@@ -367,7 +400,7 @@ type ChatMessage struct {
 	SenderID  int    `json:"senderId"`
 	Text      string `json:"text"`
 	CreatedAt string `json:"createdAt"`
-	IsRead int `json:"IsRead"`
+	IsRead    int    `json:"IsRead"`
 }
 
 func GetMessages(db *sql.DB, chatID int) ([]ChatMessage, error) {
@@ -404,7 +437,7 @@ func InsertMessage(db *sql.DB, chatID, senderID int, text string, isRead int) (C
 		`SELECT id, chat_id, sender_id, text, created_at, is_read
 		 FROM messages WHERE id = ?`,
 		id64,
-	).Scan(&m.ID, &m.ChatID, &m.SenderID, &m.Text, &m.CreatedAt, &m.IsRead, )
+	).Scan(&m.ID, &m.ChatID, &m.SenderID, &m.Text, &m.CreatedAt, &m.IsRead)
 
 	return m, err
 }

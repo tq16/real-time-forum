@@ -62,3 +62,25 @@ func (h *Hub) Broadcast(v any) {
 		}
 	}
 }
+
+// IsUserOnline checks if a user has any active connections
+func (h *Hub) IsUserOnline(userID int) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return len(h.clients[userID]) > 0
+}
+
+// GetOnlineUsers returns a list of currently online user IDs
+func (h *Hub) GetOnlineUsers() []int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	var onlineUsers []int
+	for userID := range h.clients {
+		if len(h.clients[userID]) > 0 {
+			onlineUsers = append(onlineUsers, userID)
+		}
+	}
+	return onlineUsers
+}

@@ -1,5 +1,6 @@
 import { renderCreatePost } from "./createPost.js";
 import { PostCard } from "./postsCard.js";
+import { makeChatModal, appendMessageToModal, openChat } from "./chat.js";
 
 export async function renderDashboard(app, navigate) {
   app.innerHTML = "";
@@ -7,6 +8,13 @@ export async function renderDashboard(app, navigate) {
   let activeChatUser = null; // { id, nickname }
   let activeChatId = null;
   let myUserId = null;
+
+  // Shared state for chat operations
+  const chatState = {
+    activeChatUser: null,
+    activeChatId: null,
+    myUserId: null,
+  };
 
   const topBar = document.createElement("div");
   topBar.className = "topbar";
@@ -200,7 +208,6 @@ export async function renderDashboard(app, navigate) {
   chatStatus.textContent = "";
 
   chatForm.append(chatInput, chatSend);
-  chatCard.append(chatHeader, chatMessages, chatForm, chatStatus);
 
   const usersTitle = document.createElement("h2");
   usersTitle.textContent = "USERS";
@@ -223,7 +230,7 @@ export async function renderDashboard(app, navigate) {
 
   const rightCol = document.createElement("div");
   rightCol.className = "right-col";
-  rightCol.append(chatCard, postsGrid);
+  rightCol.append(postsGrid);
 
   const layout = document.createElement("div");
   layout.className = "dashboard-layout";
@@ -239,8 +246,6 @@ export async function renderDashboard(app, navigate) {
       const res = await fetch("/api/users");
       const data = await res.json();
 
-
-
       if (!res.ok || !data.ok) {
         usersStatus.textContent = data.message || "Could not load users";
         return;
@@ -254,6 +259,13 @@ export async function renderDashboard(app, navigate) {
         btn.className = "user-row";
         btn.dataset.userId = u.id;
 
+        // add online/offline status class
+        if (u.isOnline) {
+          btn.classList.add("online");
+        } else {
+          btn.classList.add("offline");
+        }
+
         // add unread dot
         const dot = document.createElement("span");
         dot.className = "dot";
@@ -262,7 +274,9 @@ export async function renderDashboard(app, navigate) {
         btn.textContent = u.nickname;
         btn.appendChild(dot);
 
-        btn.addEventListener("click", () => openChat(u));
+        btn.addEventListener("click", () => {
+          openChat(u, chatState, makeChatModal);
+        });
 
         usersList.appendChild(btn);
       });
@@ -272,61 +286,10 @@ export async function renderDashboard(app, navigate) {
   }
 
   function scrollChatToBottom() {
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+    // Will scroll when modal opens
   }
 
-  function appendMessage(m) {
-    const row = document.createElement("div");
-    row.className = "chat-row";
-
-    const bubble = document.createElement("div");
-    const isMine = String(m.senderId) === String(myUserId);
-    bubble.className = "chat-bubble " + (isMine ? "out" : "in");
-    bubble.textContent = m.text;
-
-    row.appendChild(bubble);
-    chatMessages.appendChild(row);
-  }
-
-  async function openChat(u) {
-    activeChatUser = u;
-    chatWith.textContent = `Chat with ${u.nickname}`;
-    chatStatus.textContent = "Loading chat...";
-    chatMessages.innerHTML = "";
-    activeChatId = null;
-
-    // Step 1: Remove unread dot immediately
-    const btn = document.querySelector(`[data-user-id="${u.id}"]`);
-    const dot = btn?.querySelector(".dot");
-    if (dot) dot.style.display = "none";
-
-    try {
-      const res = await fetch(`/api/chat?userId=${encodeURIComponent(u.id)}`);
-      const data = await res.json();
-
-      if (!res.ok || !data.ok) {
-        chatStatus.textContent = data.message || "Could not open chat";
-        return;
-      }
-
-      activeChatId = data.chatId;
-      chatMeta.textContent = `Chat #${activeChatId}`;
-      chatStatus.textContent = "";
-
-      // Step 2: Mark messages as read in backend
-      fetch("/api/chat/read", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: activeChatId }),
-      });
-
-      // Append messages
-      (data.messages || []).forEach(appendMessage);
-      scrollChatToBottom();
-    } catch {
-      chatStatus.textContent = "Server error while opening chat";
-    }
-  }
+  // ✅ Chat functions are now imported from chat.js
 
   // ✅ Now do /api/me (after handler is attached)
   // ✅ Now do /api/me
@@ -343,6 +306,7 @@ export async function renderDashboard(app, navigate) {
     // ✅ user is authenticated NOW
     myNickname = data.nickname;
     myUserId = data.userId;
+    chatState.myUserId = data.userId;
 
     // 🔒 safety check
     if (!myUserId) {
@@ -389,38 +353,15 @@ export async function renderDashboard(app, navigate) {
   function makePostModal(p) {
     const overlay = document.createElement("div");
     overlay.className = "modal-overlay";
-    overlay.style.position = "fixed";
-    overlay.style.top = 0;
-    overlay.style.left = 0;
-    overlay.style.width = "100%";
-    overlay.style.height = "100%";
-    overlay.style.display = "flex";
-    overlay.style.alignItems = "center";
-    overlay.style.justifyContent = "center";
-    overlay.style.background = "rgba(0,0,0,0.45)";
-    overlay.style.zIndex = 9999;
 
     const dialog = document.createElement("div");
     dialog.className = "modal post-modal";
-    dialog.style.background = "#fff";
-    dialog.style.padding = "18px";
-    dialog.style.borderRadius = "8px";
-    dialog.style.minWidth = "320px";
-    dialog.style.maxWidth = "800px";
-    dialog.style.boxShadow = "0 8px 24px rgba(0,0,0,0.2)";
-    dialog.style.position = "relative";
     overlay.appendChild(dialog);
 
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "close-btn";
     closeBtn.textContent = "✖";
-    closeBtn.style.position = "absolute";
-    closeBtn.style.top = "8px";
-    closeBtn.style.right = "8px";
-    closeBtn.style.border = "none";
-    closeBtn.style.background = "transparent";
-    closeBtn.style.cursor = "pointer";
 
     const titleEl = document.createElement("h2");
     titleEl.textContent = p.title;
@@ -432,8 +373,7 @@ export async function renderDashboard(app, navigate) {
     }`;
 
     const contentEl = document.createElement("div");
-    contentEl.style.whiteSpace = "pre-wrap";
-    contentEl.style.marginTop = "12px";
+    contentEl.className = "content";
     contentEl.textContent = p.content;
 
     dialog.append(closeBtn, titleEl, meta, contentEl);
@@ -499,10 +439,24 @@ export async function renderDashboard(app, navigate) {
         if (msg.type === "chat_message" && msg.message) {
           const m = msg.message;
 
-          // show only if the currently opened chat matches
-          if (activeChatId && String(m.chatId) === String(activeChatId)) {
-            appendMessage(m);
-            scrollChatToBottom();
+          // show only if the currently opened chat matches and modal exists
+          const modalElements = document.querySelector(".chat-modal");
+          if (
+            modalElements &&
+            chatState.activeChatId &&
+            String(m.chatId) === String(chatState.activeChatId)
+          ) {
+            const msgRow = document.createElement("div");
+            msgRow.className = "chat-row";
+            const bubble = document.createElement("div");
+            const isMine = String(m.senderId) === String(chatState.myUserId);
+            bubble.className = "chat-bubble " + (isMine ? "out" : "in");
+            bubble.textContent = m.text;
+            msgRow.appendChild(bubble);
+
+            const chatMessagesEl = document.querySelector(".chat-messages");
+            chatMessagesEl.appendChild(msgRow);
+            chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
           }
         }
 
@@ -511,7 +465,10 @@ export async function renderDashboard(app, navigate) {
           const m = msg.message;
 
           // If the message is NOT from the currently open chat
-          if (!activeChatId || String(m.chatId) !== String(activeChatId)) {
+          if (
+            !chatState.activeChatId ||
+            String(m.chatId) !== String(chatState.activeChatId)
+          ) {
             const btn = document.querySelector(
               `[data-user-id="${m.senderId}"]`
             );
