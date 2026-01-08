@@ -8,8 +8,6 @@ export async function renderDashboard(app, navigate) {
   let activeChatId = null;
   let myUserId = null;
 
-
-
   const topBar = document.createElement("div");
   topBar.className = "topbar";
 
@@ -123,228 +121,245 @@ export async function renderDashboard(app, navigate) {
   });
 
   app.append(topBar);
-// ✅ Sidebar: Users list (click to open chat)
-const usersCard = document.createElement("div");
-usersCard.className = "card sidebar-card";
+  // ✅ Sidebar: Users list (click to open chat)
+  const usersCard = document.createElement("div");
+  usersCard.className = "card sidebar-card";
 
-// ✅ Chat card
-const chatCard = document.createElement("div");
-chatCard.className = "card chat-card";
+  // ✅ Chat card
+  const chatCard = document.createElement("div");
+  chatCard.className = "card chat-card";
 
-const chatHeader = document.createElement("div");
-chatHeader.className = "chat-header";
+  const chatHeader = document.createElement("div");
+  chatHeader.className = "chat-header";
 
-const chatWith = document.createElement("div");
-chatWith.className = "chat-with";
-chatWith.textContent = "Select a user to chat";
+  const chatWith = document.createElement("div");
+  chatWith.className = "chat-with";
+  chatWith.textContent = "Select a user to chat";
 
-const chatMeta = document.createElement("div");
-chatMeta.className = "muted-sm";
-chatMeta.textContent = "";
+  const chatMeta = document.createElement("div");
+  chatMeta.className = "muted-sm";
+  chatMeta.textContent = "";
 
-chatHeader.append(chatWith, chatMeta);
+  chatHeader.append(chatWith, chatMeta);
 
-const chatMessages = document.createElement("div");
-chatMessages.className = "chat-messages";
+  const chatMessages = document.createElement("div");
+  chatMessages.className = "chat-messages";
 
-const chatForm = document.createElement("form");
-chatForm.className = "chat-form";
+  const chatForm = document.createElement("form");
+  chatForm.className = "chat-form";
 
-chatForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
+  chatForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
 
-  const text = chatInput.value.trim();
-  if (!text) return;
+    const text = chatInput.value.trim();
+    if (!text) return;
 
-  if (!activeChatUser) {
-    chatStatus.textContent = "Select a user first";
-    return;
-  }
-
-  chatSend.disabled = true;
-  chatStatus.textContent = "Sending...";
-
-  try {
-    const res = await fetch("/api/chat/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ toUserId: activeChatUser.id, text }),
-    });
-
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
-      chatStatus.textContent = data.message || "Could not send";
+    if (!activeChatUser) {
+      chatStatus.textContent = "Select a user first";
       return;
     }
 
-    chatInput.value = "";
-    chatStatus.textContent = "";
-    // ✅ don’t append here — WebSocket will deliver it to both users
-  } catch {
-    chatStatus.textContent = "Network error";
-  } finally {
-    chatSend.disabled = false;
-  }
-});
+    chatSend.disabled = true;
+    chatStatus.textContent = "Sending...";
 
+    try {
+      const res = await fetch("/api/chat/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ toUserId: activeChatUser.id, text }),
+      });
 
-const chatInput = document.createElement("input");
-chatInput.type = "text";
-chatInput.placeholder = "Type a message...";
-chatInput.autocomplete = "off";
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        chatStatus.textContent = data.message || "Could not send";
+        return;
+      }
 
-const chatSend = document.createElement("button");
-chatSend.type = "submit";
-chatSend.className = "btn";
-chatSend.textContent = "Send";
+      chatInput.value = "";
+      chatStatus.textContent = "";
+      // ✅ don’t append here — WebSocket will deliver it to both users
+    } catch {
+      chatStatus.textContent = "Network error";
+    } finally {
+      chatSend.disabled = false;
+    }
+  });
 
-const chatStatus = document.createElement("div");
-chatStatus.className = "muted-sm";
-chatStatus.textContent = "";
+  const chatInput = document.createElement("input");
+  chatInput.type = "text";
+  chatInput.placeholder = "Type a message...";
+  chatInput.autocomplete = "off";
 
-chatForm.append(chatInput, chatSend);
-chatCard.append(chatHeader, chatMessages, chatForm, chatStatus);
+  const chatSend = document.createElement("button");
+  chatSend.type = "submit";
+  chatSend.className = "btn";
+  chatSend.textContent = "Send";
 
+  const chatStatus = document.createElement("div");
+  chatStatus.className = "muted-sm";
+  chatStatus.textContent = "";
 
-const usersTitle = document.createElement("h2");
-usersTitle.textContent = "USERS";
+  chatForm.append(chatInput, chatSend);
+  chatCard.append(chatHeader, chatMessages, chatForm, chatStatus);
 
-const usersStatus = document.createElement("div");
-usersStatus.className = "muted-sm";
-usersStatus.textContent = "Loading users...";
+  const usersTitle = document.createElement("h2");
+  usersTitle.textContent = "USERS";
 
-const usersList = document.createElement("div");
-usersList.className = "users-list";
+  const usersStatus = document.createElement("div");
+  usersStatus.className = "muted-sm";
+  usersStatus.textContent = "Loading users...";
 
-usersCard.append(usersTitle, usersStatus, usersList);
+  const usersList = document.createElement("div");
+  usersList.className = "users-list";
 
- const postsGrid = document.createElement("div");
+  usersCard.append(usersTitle, usersStatus, usersList);
+
+  const postsGrid = document.createElement("div");
   postsGrid.className = "posts-grid card";
 
   // ❌ (changed) was "POSTS" text only
   // ✅ (new) we will render a list of posts inside it
   postsGrid.textContent = "";
 
+  const rightCol = document.createElement("div");
+  rightCol.className = "right-col";
+  rightCol.append(chatCard, postsGrid);
 
-const rightCol = document.createElement("div");
-rightCol.className = "right-col";
-rightCol.append(chatCard, postsGrid);
+  const layout = document.createElement("div");
+  layout.className = "dashboard-layout";
+  layout.append(usersCard, rightCol);
+
+  app.appendChild(layout);
+
+  async function loadUsers() {
+    usersStatus.textContent = "Loading users...";
+    usersList.innerHTML = "";
+
+    try {
+      const res = await fetch("/api/users");
+      const data = await res.json();
 
 
-const layout = document.createElement("div");
-layout.className = "dashboard-layout";
-layout.append(usersCard, rightCol);
 
-app.appendChild(layout);
+      if (!res.ok || !data.ok) {
+        usersStatus.textContent = data.message || "Could not load users";
+        return;
+      }
 
-async function loadUsers() {
-  usersStatus.textContent = "Loading users...";
-  usersList.innerHTML = "";
+      usersStatus.textContent = `Found ${data.users.length} users`;
 
-  try {
-    const res = await fetch("/api/users");
-    const data = await res.json();
+      data.users.forEach((u) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "user-row";
+        btn.dataset.userId = u.id;
 
-    if (!res.ok || !data.ok) {
-      usersStatus.textContent = data.message || "Could not load users";
-      return;
+        // add unread dot
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        if (!u.hasUnread) dot.style.display = "none";
+
+        btn.textContent = u.nickname;
+        btn.appendChild(dot);
+
+        btn.addEventListener("click", () => openChat(u));
+
+        usersList.appendChild(btn);
+      });
+    } catch {
+      usersStatus.textContent = "Server error while loading users";
     }
-
-    usersStatus.textContent = `Found ${data.users.length} users`;
-
-    data.users.forEach((u) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "user-row";
-      btn.textContent = u.nickname;
-
-      btn.addEventListener("click", () => openChat(u));
-
-      usersList.appendChild(btn);
-    });
-  } catch {
-    usersStatus.textContent = "Server error while loading users";
   }
-}
 
-function scrollChatToBottom() {
-  chatMessages.scrollTop = chatMessages.scrollHeight;
-}
+  function scrollChatToBottom() {
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
 
-function appendMessage(m) {
-  const row = document.createElement("div");
-  row.className = "chat-row";
+  function appendMessage(m) {
+    const row = document.createElement("div");
+    row.className = "chat-row";
 
-  const bubble = document.createElement("div");
-  const isMine = String(m.senderId) === String(myUserId);
-  bubble.className = "chat-bubble " + (isMine ? "out" : "in");
-  bubble.textContent = m.text;
+    const bubble = document.createElement("div");
+    const isMine = String(m.senderId) === String(myUserId);
+    bubble.className = "chat-bubble " + (isMine ? "out" : "in");
+    bubble.textContent = m.text;
 
-  row.appendChild(bubble);
-  chatMessages.appendChild(row);
-}
+    row.appendChild(bubble);
+    chatMessages.appendChild(row);
+  }
 
-async function openChat(u) {
-  activeChatUser = u;
-  chatWith.textContent = `Chat with ${u.nickname}`;
-  chatStatus.textContent = "Loading chat...";
-  chatMessages.innerHTML = "";
-  activeChatId = null;
+  async function openChat(u) {
+    activeChatUser = u;
+    chatWith.textContent = `Chat with ${u.nickname}`;
+    chatStatus.textContent = "Loading chat...";
+    chatMessages.innerHTML = "";
+    activeChatId = null;
 
-  try {
-    const res = await fetch(`/api/chat?userId=${encodeURIComponent(u.id)}`);
-    const data = await res.json();
+    // Step 1: Remove unread dot immediately
+    const btn = document.querySelector(`[data-user-id="${u.id}"]`);
+    const dot = btn?.querySelector(".dot");
+    if (dot) dot.style.display = "none";
 
-    if (!res.ok || !data.ok) {
-      chatStatus.textContent = data.message || "Could not open chat";
-      return;
+    try {
+      const res = await fetch(`/api/chat?userId=${encodeURIComponent(u.id)}`);
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) {
+        chatStatus.textContent = data.message || "Could not open chat";
+        return;
+      }
+
+      activeChatId = data.chatId;
+      chatMeta.textContent = `Chat #${activeChatId}`;
+      chatStatus.textContent = "";
+
+      // Step 2: Mark messages as read in backend
+      fetch("/api/chat/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: activeChatId }),
+      });
+
+      // Append messages
+      (data.messages || []).forEach(appendMessage);
+      scrollChatToBottom();
+    } catch {
+      chatStatus.textContent = "Server error while opening chat";
     }
-
-    activeChatId = data.chatId;
-    chatMeta.textContent = `Chat #${activeChatId}`;
-    chatStatus.textContent = "";
-
-    (data.messages || []).forEach(appendMessage);
-    scrollChatToBottom();
-  } catch {
-    chatStatus.textContent = "Server error while opening chat";
   }
-}
 
-// ✅ Now do /api/me (after handler is attached)
+  // ✅ Now do /api/me (after handler is attached)
   // ✅ Now do /api/me
-try {
-  const res = await fetch("/api/me");
-  const data = await res.json();
+  try {
+    const res = await fetch("/api/me");
+    const data = await res.json();
 
-  if (!res.ok) {
-    info.textContent = data.message || "Not logged in";
+    if (!res.ok) {
+      info.textContent = data.message || "Not logged in";
+      setTimeout(() => navigate("login"), 300);
+      return;
+    }
+
+    // ✅ user is authenticated NOW
+    myNickname = data.nickname;
+    myUserId = data.userId;
+
+    // 🔒 safety check
+    if (!myUserId) {
+      console.error("Missing userId from /api/me");
+      info.textContent = "Session error. Please re-login.";
+      setTimeout(() => navigate("login"), 300);
+      return;
+    }
+
+    info.textContent = `Logged in as ${myNickname}`;
+
+    // ✅ ONLY HERE we load users
+    await loadUsers();
+  } catch {
+    info.textContent = "Server error while loading user.";
     setTimeout(() => navigate("login"), 300);
-    return;
   }
-
-  // ✅ user is authenticated NOW
-  myNickname = data.nickname;
-  myUserId = data.userId;
-
-  // 🔒 safety check
-  if (!myUserId) {
-    console.error("Missing userId from /api/me");
-    info.textContent = "Session error. Please re-login.";
-    setTimeout(() => navigate("login"), 300);
-    return;
-  }
-
-  info.textContent = `Logged in as ${myNickname}`;
-
-  // ✅ ONLY HERE we load users
-  await loadUsers();
-
-} catch {
-  info.textContent = "Server error while loading user.";
-  setTimeout(() => navigate("login"), 300);
-}
-
 
   // ✅ (new) A title inside the posts card
   const postsTitle = document.createElement("h2");
@@ -364,8 +379,6 @@ try {
   postsGrid.appendChild(postsTitle);
   postsGrid.appendChild(postsStatus);
   postsGrid.appendChild(postsList);
-
-
 
   // =========================
   // ✅ (new) helper: render 1 post
@@ -493,6 +506,27 @@ try {
           }
         }
 
+        // Show unread notification dot if the message is from a user not currently in active chat
+        if (msg.type === "chat_message" && msg.message) {
+          const m = msg.message;
+
+          // If the message is NOT from the currently open chat
+          if (!activeChatId || String(m.chatId) !== String(activeChatId)) {
+            const btn = document.querySelector(
+              `[data-user-id="${m.senderId}"]`
+            );
+            if (btn) {
+              let dot = btn.querySelector(".dot");
+              if (dot) {
+                dot.style.display = "inline-block";
+              } else {
+                dot = document.createElement("span");
+                dot.className = "dot";
+                btn.appendChild(dot);
+              }
+            }
+          }
+        }
 
         // reaction updates: update counts in-place
         if (msg.type === "reaction_update" && msg.post && msg.post.id) {

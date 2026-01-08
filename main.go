@@ -247,6 +247,8 @@ func main() {
 	mux.HandleFunc("/api/users", usersHandler(db))
 	mux.HandleFunc("/api/chat", chatOpenHandler(db))
 	mux.HandleFunc("/api/chat/send", chatSendHandler(db))
+	mux.HandleFunc("/api/chat/read", chatReadHandler(db))
+
 
 	mux.HandleFunc("/api/posts", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {

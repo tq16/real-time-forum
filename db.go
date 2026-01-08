@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS messages (
 	sender_id INTEGER NOT NULL,
 	text TEXT NOT NULL,
 	created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+	is_read INTEGER DEFAULT 0,
 	FOREIGN KEY(chat_id) REFERENCES chats(id),
 	FOREIGN KEY(sender_id) REFERENCES users(id)
 );

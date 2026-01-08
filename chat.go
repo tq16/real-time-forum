@@ -87,7 +87,7 @@ func chatSendHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		msg, err := InsertMessage(db, chatID, me, payload.Text)
+		msg, err := InsertMessage(db, chatID, me, payload.Text, 0)
 		if err != nil {
 			fmt.Println("InsertMessage ERROR:", err)
 			writeJSON(w, 500, APIResponse{OK: false, Message: err.Error()})
@@ -106,3 +106,45 @@ func chatSendHandler(db *sql.DB) http.HandlerFunc {
 }
 
 
+// POST /api/chat/read  { chat_id }
+func chatReadHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use POST"})
+			return
+		}
+
+		var payload struct {
+			ChatID int `json:"chat_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			writeJSON(w, 400, APIResponse{OK: false, Message: "Invalid JSON"})
+			return
+		}
+
+		c, err := r.Cookie("session_token")
+		if err != nil || c.Value == "" {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+
+		me, err := GetUserIDBySessionToken(db, c.Value)
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
+			return
+		}
+
+		_, err = db.Exec(`
+			UPDATE messages
+			SET is_read = 1
+			WHERE chat_id = ? AND sender_id != ?`,
+			payload.ChatID, me,
+		)
+		if err != nil {
+			writeJSON(w, 500, APIResponse{OK: false, Message: "Could not mark messages as read"})
+			return
+		}
+
+		writeJSON(w, 200, APIResponse{OK: true, Message: "Messages marked read"})
+	}
+}

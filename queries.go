@@ -297,10 +297,24 @@ func GetCommentsForPost(db *sql.DB, postID int) ([]Comment, error) {
 type SimpleUser struct {
 	ID       int    `json:"id"`
 	Nickname string `json:"nickname"`
+	HasUnread bool   `json:"hasUnread"`
 }
 
-func ListUsers(db *sql.DB, excludeUserID int) ([]SimpleUser, error) {
-	rows, err := db.Query(`SELECT id, nickname FROM users WHERE id != ? ORDER BY nickname`, excludeUserID)
+func ListUsers(db *sql.DB, currentUserID int) ([]SimpleUser, error) {
+	rows, err := db.Query(`
+		SELECT u.id, u.nickname,
+		       EXISTS (
+		           SELECT 1
+		           FROM messages m
+		           JOIN chats c ON m.chat_id = c.id
+		           WHERE m.sender_id = u.id
+		             AND m.is_read = 0
+		             AND (c.user1_id = ? OR c.user2_id = ?)
+		       ) AS has_unread
+		FROM users u
+		WHERE u.id != ?
+		ORDER BY u.nickname
+	`, currentUserID, currentUserID, currentUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -309,12 +323,17 @@ func ListUsers(db *sql.DB, excludeUserID int) ([]SimpleUser, error) {
 	var out []SimpleUser
 	for rows.Next() {
 		var u SimpleUser
-		if err := rows.Scan(&u.ID, &u.Nickname); err == nil {
-			out = append(out, u)
+		var hasUnread int
+		if err := rows.Scan(&u.ID, &u.Nickname, &hasUnread); err != nil {
+			return nil, err
 		}
+		u.HasUnread = hasUnread == 1
+		out = append(out, u)
 	}
+
 	return out, nil
 }
+
 
 // --- Chat + messages
 func GetOrCreateChat(db *sql.DB, a, b int) (chatID int, err error) {
@@ -348,6 +367,7 @@ type ChatMessage struct {
 	SenderID  int    `json:"senderId"`
 	Text      string `json:"text"`
 	CreatedAt string `json:"createdAt"`
+	IsRead int `json:"IsRead"`
 }
 
 func GetMessages(db *sql.DB, chatID int) ([]ChatMessage, error) {
@@ -367,11 +387,11 @@ func GetMessages(db *sql.DB, chatID int) ([]ChatMessage, error) {
 	return out, nil
 }
 
-func InsertMessage(db *sql.DB, chatID, senderID int, text string) (ChatMessage, error) {
+func InsertMessage(db *sql.DB, chatID, senderID int, text string, isRead int) (ChatMessage, error) {
 	res, err := db.Exec(
-		`INSERT INTO messages (chat_id, sender_id, text)
-		 VALUES (?, ?, ?)`,
-		chatID, senderID, text,
+		`INSERT INTO messages (chat_id, sender_id, text, is_read)
+		 VALUES (?, ?, ?, ?)`,
+		chatID, senderID, text, isRead,
 	)
 	if err != nil {
 		return ChatMessage{}, err
@@ -381,11 +401,21 @@ func InsertMessage(db *sql.DB, chatID, senderID int, text string) (ChatMessage, 
 
 	var m ChatMessage
 	err = db.QueryRow(
-		`SELECT id, chat_id, sender_id, text, created_at
+		`SELECT id, chat_id, sender_id, text, created_at, is_read
 		 FROM messages WHERE id = ?`,
 		id64,
-	).Scan(&m.ID, &m.ChatID, &m.SenderID, &m.Text, &m.CreatedAt)
+	).Scan(&m.ID, &m.ChatID, &m.SenderID, &m.Text, &m.CreatedAt, &m.IsRead, )
 
 	return m, err
 }
 
+func MarkChatAsRead(db *sql.DB, chatID int, userID int) error {
+	_, err := db.Exec(
+		`UPDATE messages
+		 SET is_read = 1
+		 WHERE chat_id = ?
+		 AND sender_id != ?`,
+		chatID, userID,
+	)
+	return err
+}
