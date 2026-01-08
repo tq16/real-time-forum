@@ -1,6 +1,7 @@
 import { renderCreatePost } from "./createPost.js";
 import { PostCard } from "./postsCard.js";
 import { makeChatModal, appendMessageToModal, openChat } from "./chat.js";
+import { showProfileModal } from "./profile.js";
 
 export async function renderDashboard(app, navigate) {
   app.innerHTML = "";
@@ -47,6 +48,10 @@ export async function renderDashboard(app, navigate) {
     const modal = makeCreatePostModal();
     document.body.appendChild(modal.overlay);
     modal.open();
+  });
+
+  profileBtn.addEventListener("click", () => {
+    showProfileModal();
   });
 
   // Modal wrapper that mounts the existing `renderCreatePost` into a modal

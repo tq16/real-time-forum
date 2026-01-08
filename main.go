@@ -263,6 +263,7 @@ func main() {
 	mux.HandleFunc("/api/me", meHandler(db))
 	mux.HandleFunc("/api/logout", logoutHandler(db))
 	mux.HandleFunc("/api/users", usersHandler(db))
+	mux.HandleFunc("/api/profile", profileHandler(db))
 	mux.HandleFunc("/api/chat", chatOpenHandler(db))
 	mux.HandleFunc("/api/chat/send", chatSendHandler(db))
 	mux.HandleFunc("/api/chat/read", chatReadHandler(db))

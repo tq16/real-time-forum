@@ -31,7 +31,6 @@ func (h *Hub) Add(userID int, c *websocket.Conn) {
 	})
 }
 
-
 func (h *Hub) Remove(userID int, c *websocket.Conn) {
 	h.mu.Lock()
 	if h.clients[userID] != nil {
@@ -78,7 +77,6 @@ func (h *Hub) CloseUser(userID int) {
 		"isOnline": false,
 	})
 }
-
 
 func (h *Hub) SendTo(userID int, v any) {
 	h.mu.Lock()

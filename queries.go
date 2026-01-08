@@ -301,6 +301,86 @@ type SimpleUser struct {
 	IsOnline  bool   `json:"isOnline"`
 }
 
+// ProfileUser contains basic details for the profile modal.
+type ProfileUser struct {
+	ID        int    `json:"id"`
+	Nickname  string `json:"nickname"`
+	Age       int    `json:"age"`
+	Gender    string `json:"gender"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+}
+
+// ProfilePost represents a user's post with reactions and comments.
+type ProfilePost struct {
+	ID        int       `json:"id"`
+	Nickname  string    `json:"nickname"`
+	Category  string    `json:"category"`
+	Title     string    `json:"title"`
+	Content   string    `json:"content"`
+	CreatedAt string    `json:"createdAt"`
+	Likes     int       `json:"likes"`
+	Dislikes  int       `json:"dislikes"`
+	Comments  []Comment `json:"comments"`
+}
+
+func GetUserProfile(db *sql.DB, userID int) (ProfileUser, error) {
+	var u ProfileUser
+	err := db.QueryRow(`
+		SELECT id, nickname, age, gender, first_name, last_name
+		FROM users
+		WHERE id = ?
+	`, userID).Scan(&u.ID, &u.Nickname, &u.Age, &u.Gender, &u.FirstName, &u.LastName)
+	return u, err
+}
+
+func GetUserPostsWithComments(db *sql.DB, userID int) ([]ProfilePost, error) {
+	rows, err := db.Query(`
+		SELECT
+			p.id, u.nickname, p.category, p.title, p.content, p.created_at,
+			COALESCE(SUM(CASE WHEN r.kind = 'like' THEN 1 ELSE 0 END), 0) AS likes,
+			COALESCE(SUM(CASE WHEN r.kind = 'dislike' THEN 1 ELSE 0 END), 0) AS dislikes
+		FROM posts p
+		JOIN users u ON u.id = p.user_id
+		LEFT JOIN reactions r ON r.post_id = p.id
+		WHERE p.user_id = ?
+		GROUP BY p.id
+		ORDER BY p.id DESC
+	`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ProfilePost
+	for rows.Next() {
+		var p ProfilePost
+		if err := rows.Scan(&p.ID, &p.Nickname, &p.Category, &p.Title, &p.Content, &p.CreatedAt, &p.Likes, &p.Dislikes); err != nil {
+			return nil, err
+		}
+
+		comments, err := GetCommentsForPost(db, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		p.Comments = comments
+		out = append(out, p)
+	}
+
+	return out, nil
+}
+
+func GetTotalLikesForUserPosts(db *sql.DB, userID int) (int, error) {
+	var total int
+	err := db.QueryRow(`
+		SELECT COALESCE(SUM(CASE WHEN r.kind = 'like' THEN 1 ELSE 0 END), 0)
+		FROM posts p
+		LEFT JOIN reactions r ON r.post_id = p.id
+		WHERE p.user_id = ?
+	`, userID).Scan(&total)
+	return total, err
+}
+
 // GetOnlineUserIDs returns a list of user IDs that have active sessions
 func GetOnlineUserIDs(db *sql.DB) ([]int, error) {
 	rows, err := db.Query(`
