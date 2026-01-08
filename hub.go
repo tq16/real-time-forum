@@ -17,25 +17,68 @@ var hub = &Hub{
 
 func (h *Hub) Add(userID int, c *websocket.Conn) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-
 	if h.clients[userID] == nil {
 		h.clients[userID] = make(map[*websocket.Conn]bool)
 	}
 	h.clients[userID][c] = true
+	h.mu.Unlock()
+
+	// Broadcast that this user is now online
+	h.Broadcast(map[string]any{
+		"type":     "user_status",
+		"userId":   userID,
+		"isOnline": true,
+	})
 }
+
 
 func (h *Hub) Remove(userID int, c *websocket.Conn) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-
 	if h.clients[userID] != nil {
 		delete(h.clients[userID], c)
 		if len(h.clients[userID]) == 0 {
 			delete(h.clients, userID)
+			h.mu.Unlock()
+
+			// Broadcast that this user is now offline
+			h.Broadcast(map[string]any{
+				"type":     "user_status",
+				"userId":   userID,
+				"isOnline": false,
+			})
+			return
 		}
 	}
+	h.mu.Unlock()
 }
+
+// CloseUser closes all connections for a user and marks them offline.
+func (h *Hub) CloseUser(userID int) {
+	h.mu.Lock()
+	connsMap, ok := h.clients[userID]
+	if !ok {
+		h.mu.Unlock()
+		return
+	}
+	delete(h.clients, userID)
+
+	conns := make([]*websocket.Conn, 0, len(connsMap))
+	for c := range connsMap {
+		conns = append(conns, c)
+	}
+	h.mu.Unlock()
+
+	for _, c := range conns {
+		c.Close()
+	}
+
+	h.Broadcast(map[string]any{
+		"type":     "user_status",
+		"userId":   userID,
+		"isOnline": false,
+	})
+}
+
 
 func (h *Hub) SendTo(userID int, v any) {
 	h.mu.Lock()

@@ -8,6 +8,7 @@ export async function renderDashboard(app, navigate) {
   let activeChatUser = null; // { id, nickname }
   let activeChatId = null;
   let myUserId = null;
+  let ws = null;
 
   // Shared state for chat operations
   const chatState = {
@@ -116,6 +117,10 @@ export async function renderDashboard(app, navigate) {
   // ✅ Attach logout handler immediately (before await)
   logoutBtn.addEventListener("click", async (e) => {
     e.preventDefault();
+
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.close(1000, "logout");
+    }
 
     // Switch UI instantly
     navigate("login");
@@ -285,11 +290,25 @@ export async function renderDashboard(app, navigate) {
     }
   }
 
-  function scrollChatToBottom() {
-    // Will scroll when modal opens
+  function updateUserRow(u) {
+    const btn = document.querySelector(`[data-user-id="${u.id}"]`);
+    if (!btn) return;
+
+    if (u.isOnline) {
+      btn.classList.remove("offline");
+      btn.classList.add("online");
+    } else {
+      btn.classList.remove("online");
+      btn.classList.add("offline");
+    }
+
+    const dot = btn.querySelector(".dot");
+    if (dot) {
+      dot.style.display = u.hasUnread ? "inline-block" : "none";
+    }
   }
 
-  // ✅ Chat functions are now imported from chat.js
+
 
   // ✅ Now do /api/me (after handler is attached)
   // ✅ Now do /api/me
@@ -420,26 +439,24 @@ export async function renderDashboard(app, navigate) {
   // Your Go already calls hub.Broadcast({ type:"new_post", post:{...} })
   // So here we فقط نستقبل الرسالة ونضيفها للـ DOM
   try {
-    const ws = new WebSocket("ws://localhost:8080/ws");
+    ws = new WebSocket("ws://localhost:8080/ws");
 
     ws.onopen = () => {
       postsStatus.textContent += " • WS connected ✅";
     };
 
     ws.onmessage = (e) => {
-      // We expect JSON like:
-      // { "type":"new_post", "post": {...} }
       try {
         const msg = JSON.parse(e.data);
 
+        // ---------------- POSTS ----------------
         if (msg.type === "new_post" && msg.post) {
-          // ✅ show the new post instantly at the top for ALL users
           postsList.prepend(PostCard(msg.post, postsList));
         }
+
+        // ---------------- CHAT ----------------
         if (msg.type === "chat_message" && msg.message) {
           const m = msg.message;
-
-          // show only if the currently opened chat matches and modal exists
           const modalElements = document.querySelector(".chat-modal");
           if (
             modalElements &&
@@ -458,13 +475,8 @@ export async function renderDashboard(app, navigate) {
             chatMessagesEl.appendChild(msgRow);
             chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
           }
-        }
 
-        // Show unread notification dot if the message is from a user not currently in active chat
-        if (msg.type === "chat_message" && msg.message) {
-          const m = msg.message;
-
-          // If the message is NOT from the currently open chat
+          // Show unread dot for inactive chat
           if (
             !chatState.activeChatId ||
             String(m.chatId) !== String(chatState.activeChatId)
@@ -485,7 +497,7 @@ export async function renderDashboard(app, navigate) {
           }
         }
 
-        // reaction updates: update counts in-place
+        // ---------------- REACTIONS ----------------
         if (msg.type === "reaction_update" && msg.post && msg.post.id) {
           const pid = String(msg.post.id);
           const node = postsList.querySelector(`[data-post-id="${pid}"]`);
@@ -496,13 +508,28 @@ export async function renderDashboard(app, navigate) {
             const dislikeBtn = node.querySelector(
               ".reaction-btn:nth-of-type(2) .count"
             );
-            if (likeBtn && typeof msg.post.likes !== "undefined") {
+            if (likeBtn && typeof msg.post.likes !== "undefined")
               likeBtn.textContent = String(msg.post.likes);
-            }
-            if (dislikeBtn && typeof msg.post.dislikes !== "undefined") {
+            if (dislikeBtn && typeof msg.post.dislikes !== "undefined")
               dislikeBtn.textContent = String(msg.post.dislikes);
+          }
+        }
+
+        if (msg.type === "user_status" && msg.userId) {
+          const btn = document.querySelector(`[data-user-id="${msg.userId}"]`);
+          if (btn) {
+            if (msg.isOnline) {
+              btn.classList.remove("offline");
+              btn.classList.add("online");
+            } else {
+              btn.classList.remove("online");
+              btn.classList.add("offline");
             }
           }
+        }
+
+        if (msg.type === "users_list" && Array.isArray(msg.users)) {
+          msg.users.forEach(updateUserRow);
         }
       } catch {
         // ignore non-json messages

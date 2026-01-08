@@ -333,35 +333,42 @@ func ListUsers(db *sql.DB, currentUserID int) ([]SimpleUser, error) {
 		           WHERE m.sender_id = u.id
 		             AND m.is_read = 0
 		             AND (c.user1_id = ? OR c.user2_id = ?)
-		       ) AS has_unread
+		       ) AS has_unread,
+		       COALESCE(
+		           (SELECT MAX(m.created_at) 
+		            FROM messages m 
+		            JOIN chats c ON m.chat_id = c.id 
+		            WHERE (c.user1_id = ? AND c.user2_id = u.id) 
+		               OR (c.user1_id = u.id AND c.user2_id = ?)), 
+		           '1900-01-01'
+		       ) AS last_message_time,
+		       EXISTS (
+		           SELECT 1 FROM messages m 
+		           JOIN chats c ON m.chat_id = c.id 
+		           WHERE (c.user1_id = ? AND c.user2_id = u.id) 
+		              OR (c.user1_id = u.id AND c.user2_id = ?)
+		       ) AS has_chat
 		FROM users u
 		WHERE u.id != ?
-		ORDER BY u.nickname
-	`, currentUserID, currentUserID, currentUserID)
+		ORDER BY has_chat DESC, last_message_time DESC, u.nickname ASC
+	`, currentUserID, currentUserID, currentUserID, currentUserID, currentUserID, currentUserID, currentUserID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	// Get online users from active sessions
-	onlineUserIDs, err := GetOnlineUserIDs(db)
-	if err != nil {
-		return nil, err
-	}
-	onlineMap := make(map[int]bool)
-	for _, uid := range onlineUserIDs {
-		onlineMap[uid] = true
-	}
-
 	var out []SimpleUser
 	for rows.Next() {
 		var u SimpleUser
 		var hasUnread int
-		if err := rows.Scan(&u.ID, &u.Nickname, &hasUnread); err != nil {
+		var lastMessageTime string
+		var hasChat int
+		if err := rows.Scan(&u.ID, &u.Nickname, &hasUnread, &lastMessageTime, &hasChat); err != nil {
 			return nil, err
 		}
 		u.HasUnread = hasUnread == 1
-		u.IsOnline = onlineMap[u.ID]
+		// ✅ use hub to check if user is online
+		u.IsOnline = hub.IsUserOnline(u.ID)
 		out = append(out, u)
 	}
 

@@ -174,6 +174,13 @@ func loginHandlerDB(db *sql.DB) http.HandlerFunc {
 		})
 
 		writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Login success 🎉"})
+
+		// push updated users list to all connected websocket clients (so presence/order updates)
+		for _, uid := range hub.GetOnlineUsers() {
+			if users, err := ListUsers(db, uid); err == nil {
+				hub.SendTo(uid, map[string]any{"type": "users_list", "users": users})
+			}
+		}
 	}
 }
 
@@ -205,15 +212,26 @@ func meHandler(db *sql.DB) http.HandlerFunc {
 	}
 }
 
-
 func logoutHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
 		c, err := r.Cookie("session_token")
 		log.Println(c.Value)
 		if err == nil && c.Value != "" {
+			userID, _ := GetUserIDBySessionToken(db, c.Value)
 
 			_ = DeleteSessionByToken(db, c.Value)
+
+			if userID > 0 {
+				hub.CloseUser(userID)
+			}
+
+			// notify connected clients about presence change
+			for _, uid := range hub.GetOnlineUsers() {
+				if users, err := ListUsers(db, uid); err == nil {
+					hub.SendTo(uid, map[string]any{"type": "users_list", "users": users})
+				}
+			}
 		}
 
 		// Delete cookie in browser
@@ -248,7 +266,6 @@ func main() {
 	mux.HandleFunc("/api/chat", chatOpenHandler(db))
 	mux.HandleFunc("/api/chat/send", chatSendHandler(db))
 	mux.HandleFunc("/api/chat/read", chatReadHandler(db))
-
 
 	mux.HandleFunc("/api/posts", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {

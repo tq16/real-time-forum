@@ -92,19 +92,24 @@ func chatSendHandler(db *sql.DB) http.HandlerFunc {
 			fmt.Println("InsertMessage ERROR:", err)
 			writeJSON(w, 500, APIResponse{OK: false, Message: err.Error()})
 			return
-}
-
-		
+		}
 
 		// ✅ push to BOTH users live
 		hub.SendTo(me, map[string]any{"type": "chat_message", "message": msg})
 		hub.SendTo(payload.ToUserID, map[string]any{"type": "chat_message", "message": msg})
 
+		// send updated users list to both participants so their sidebar reorders in realtime
+		if users, err := ListUsers(db, me); err == nil {
+			hub.SendTo(me, map[string]any{"type": "users_list", "users": users})
+		}
+		if users, err := ListUsers(db, payload.ToUserID); err == nil {
+			hub.SendTo(payload.ToUserID, map[string]any{"type": "users_list", "users": users})
+		}
+
 		writeJSON(w, 200, map[string]any{"ok": true})
 	}
 
 }
-
 
 // POST /api/chat/read  { chat_id }
 func chatReadHandler(db *sql.DB) http.HandlerFunc {
@@ -143,6 +148,17 @@ func chatReadHandler(db *sql.DB) http.HandlerFunc {
 		if err != nil {
 			writeJSON(w, 500, APIResponse{OK: false, Message: "Could not mark messages as read"})
 			return
+		}
+
+		// notify both participants with updated users lists (unread counts may have changed)
+		var u1, u2 int
+		if err := db.QueryRow(`SELECT user1_id, user2_id FROM chats WHERE id = ?`, payload.ChatID).Scan(&u1, &u2); err == nil {
+			if users, err := ListUsers(db, u1); err == nil {
+				hub.SendTo(u1, map[string]any{"type": "users_list", "users": users})
+			}
+			if users, err := ListUsers(db, u2); err == nil {
+				hub.SendTo(u2, map[string]any{"type": "users_list", "users": users})
+			}
 		}
 
 		writeJSON(w, 200, APIResponse{OK: true, Message: "Messages marked read"})
