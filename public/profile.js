@@ -66,25 +66,14 @@ export async function showProfileModal() {
   const body = document.createElement("div");
   body.className = "profile-body";
 
-  const postsSection = document.createElement("div");
-  postsSection.className = "profile-section";
   const postsTitle = document.createElement("div");
   postsTitle.className = "profile-section-title";
   postsTitle.textContent = "Your Posts";
+
   const postsList = document.createElement("div");
   postsList.className = "profile-posts-list";
-  postsSection.append(postsTitle, postsList);
 
-  const commentsSection = document.createElement("div");
-  commentsSection.className = "profile-section";
-  const commentsTitle = document.createElement("div");
-  commentsTitle.className = "profile-section-title";
-  commentsTitle.textContent = "Comments on Your Posts";
-  const commentsList = document.createElement("div");
-  commentsList.className = "profile-comments-list";
-  commentsSection.append(commentsTitle, commentsList);
-
-  body.append(postsSection, commentsSection);
+  body.append(postsTitle, postsList);
 
   content.append(header, stats, body);
 
@@ -135,7 +124,6 @@ export async function showProfileModal() {
 
     const posts = Array.isArray(data.posts) ? data.posts : [];
     postsList.innerHTML = "";
-    commentsList.innerHTML = "";
 
     if (posts.length === 0) {
       const empty = document.createElement("div");
@@ -144,6 +132,9 @@ export async function showProfileModal() {
       postsList.appendChild(empty);
     } else {
       posts.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "profile-post-row";
+
         const postCard = document.createElement("div");
         postCard.className = "profile-post";
 
@@ -164,42 +155,45 @@ export async function showProfileModal() {
         reactions.textContent = `👍 ${p.likes || 0}  •  👎 ${p.dislikes || 0}`;
 
         postCard.append(title, meta, contentText, reactions);
-        postsList.appendChild(postCard);
-      });
-    }
 
-    const allComments = [];
-    posts.forEach((p) => {
-      (p.comments || []).forEach((c) => {
-        allComments.push({
-          postTitle: p.title || "Untitled",
-          nickname: c.nickname || "Unknown",
-          text: c.text || "",
-          createdAt: c.createdAt || "",
-        });
-      });
-    });
+        const commentsCol = document.createElement("div");
+        commentsCol.className = "profile-post-comments";
 
-    if (allComments.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "muted-sm";
-      empty.textContent = "No comments yet.";
-      commentsList.appendChild(empty);
-    } else {
-      allComments.forEach((c) => {
-        const item = document.createElement("div");
-        item.className = "profile-comment";
+        const commentsTitle = document.createElement("div");
+        commentsTitle.className = "profile-comments-title";
+        commentsTitle.textContent = "Comments";
 
-        const text = document.createElement("div");
-        text.className = "profile-comment-text";
-        text.textContent = c.text;
+        const commentsList = document.createElement("div");
+        commentsList.className = "profile-comments-list";
 
-        const meta = document.createElement("div");
-        meta.className = "profile-comment-meta";
-        meta.textContent = `${c.nickname} • ${c.postTitle} • ${c.createdAt}`;
+        const comments = Array.isArray(p.comments) ? p.comments : [];
+        if (comments.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "muted-sm";
+          empty.textContent = "No comments yet.";
+          commentsList.appendChild(empty);
+        } else {
+          comments.forEach((c) => {
+            const item = document.createElement("div");
+            item.className = "profile-comment";
 
-        item.append(text, meta);
-        commentsList.appendChild(item);
+            const text = document.createElement("div");
+            text.className = "profile-comment-text";
+            text.textContent = c.text || "";
+
+            const meta = document.createElement("div");
+            meta.className = "profile-comment-meta";
+            meta.textContent = `${c.nickname || "Unknown"} • ${c.createdAt || ""}`;
+
+            item.append(text, meta);
+            commentsList.appendChild(item);
+          });
+        }
+
+        commentsCol.append(commentsTitle, commentsList);
+
+        row.append(postCard, commentsCol);
+        postsList.appendChild(row);
       });
     }
   } catch {

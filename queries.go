@@ -278,7 +278,7 @@ func CreateComment(db *sql.DB, userID, postID int, text string) (commentID int64
 }
 
 func GetCommentsForPost(db *sql.DB, postID int) ([]Comment, error) {
-	rows, err := db.Query(`SELECT c.id, c.post_id, c.user_id, u.nickname, c.text, c.created_at FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? ORDER BY c.id ASC`, postID)
+	rows, err := db.Query(`SELECT c.id, c.post_id, c.user_id, u.nickname, c.text, c.created_at FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? ORDER BY c.id DESC`, postID)
 	if err != nil {
 		return nil, err
 	}

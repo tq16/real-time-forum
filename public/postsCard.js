@@ -87,6 +87,10 @@ export function PostCard(p, postsList) {
         dislikeBtn.querySelector(".count").textContent = data.dislikes ?? 0;
         likeBtn.classList.toggle("active", !!data.youLiked);
         dislikeBtn.classList.toggle("active", !!data.youDisliked);
+        p.likes = data.likes ?? 0;
+        p.dislikes = data.dislikes ?? 0;
+        p.youLiked = !!data.youLiked;
+        p.youDisliked = !!data.youDisliked;
       }
     } catch {}
   });
@@ -101,6 +105,10 @@ export function PostCard(p, postsList) {
         likeBtn.querySelector(".count").textContent = data.likes ?? 0;
         dislikeBtn.classList.toggle("active", !!data.youDisliked);
         likeBtn.classList.toggle("active", !!data.youLiked);
+        p.likes = data.likes ?? 0;
+        p.dislikes = data.dislikes ?? 0;
+        p.youLiked = !!data.youLiked;
+        p.youDisliked = !!data.youDisliked;
       }
     } catch {}
   });
@@ -283,6 +291,23 @@ function makePostModal(p, postsList) {
   }
   closeBtn.addEventListener("click", close);
 
+  function syncCountsFromList() {
+    const node = postsList.querySelector(`[data-post-id="${p.id}"]`);
+    if (!node) return;
+    const lb = node.querySelector(".reaction-btn:nth-of-type(1) .count");
+    const db = node.querySelector(".reaction-btn:nth-of-type(2) .count");
+    if (lb) likeDisplay.querySelector(".count").textContent = lb.textContent;
+    if (db) dislikeDisplay.querySelector(".count").textContent = db.textContent;
+    likeDisplay.classList.toggle(
+      "active",
+      node.querySelector(".reaction-btn:nth-of-type(1)")?.classList.contains("active")
+    );
+    dislikeDisplay.classList.toggle(
+      "active",
+      node.querySelector(".reaction-btn:nth-of-type(2)")?.classList.contains("active")
+    );
+  }
+
   // reaction handlers inside modal update both modal and postsList
   likeDisplay.addEventListener("click", async () => {
     try {
@@ -297,7 +322,13 @@ function makePostModal(p, postsList) {
           const db = node.querySelector(".reaction-btn:nth-of-type(2) .count");
           if (lb) lb.textContent = data.likes ?? 0;
           if (db) db.textContent = data.dislikes ?? 0;
+          node.querySelector(".reaction-btn:nth-of-type(1)")?.classList.toggle("active", !!data.youLiked);
+          node.querySelector(".reaction-btn:nth-of-type(2)")?.classList.toggle("active", !!data.youDisliked);
         }
+        p.likes = data.likes ?? 0;
+        p.dislikes = data.dislikes ?? 0;
+        p.youLiked = !!data.youLiked;
+        p.youDisliked = !!data.youDisliked;
       }
     } catch {}
   });
@@ -315,7 +346,13 @@ function makePostModal(p, postsList) {
           const db = node.querySelector(".reaction-btn:nth-of-type(2) .count");
           if (lb) lb.textContent = data.likes ?? 0;
           if (db) db.textContent = data.dislikes ?? 0;
+          node.querySelector(".reaction-btn:nth-of-type(1)")?.classList.toggle("active", !!data.youLiked);
+          node.querySelector(".reaction-btn:nth-of-type(2)")?.classList.toggle("active", !!data.youDisliked);
         }
+        p.likes = data.likes ?? 0;
+        p.dislikes = data.dislikes ?? 0;
+        p.youLiked = !!data.youLiked;
+        p.youDisliked = !!data.youDisliked;
       }
     } catch {}
   });
@@ -324,6 +361,7 @@ function makePostModal(p, postsList) {
     overlay,
     open() {
       window.addEventListener("keydown", onKey);
+      syncCountsFromList();
       loadComments();
     },
     close,

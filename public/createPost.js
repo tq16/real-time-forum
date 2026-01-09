@@ -115,7 +115,7 @@ export function renderCreatePost(app) {
     }
   });
 
-  form.append(category, postTitle, content, createBtn);
+  form.append(postTitle, content, category, createBtn);
 
   card.append(title, backBtn, form, result);
   container.append(card, wsBox);
