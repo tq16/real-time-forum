@@ -137,6 +137,7 @@ function makePostModal(p, postsList) {
   closeBtn.textContent = "✖";
 
   const titleEl = document.createElement("h2");
+
   titleEl.textContent = p.title;
 
   const meta = document.createElement("div");

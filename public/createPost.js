@@ -47,42 +47,43 @@ export function renderCreatePost(app) {
   const result = document.createElement("div");
   result.className = "muted";
 
-  // websocket log
-  const wsBox = document.createElement("div");
-  wsBox.className = "card post-status-box";
 
-  const wsTitle = document.createElement("h2");
-  wsTitle.textContent = "WebSocket Live Messages";
 
-  const wsLog = document.createElement("pre");
-  wsLog.textContent = "Connecting to ws://localhost:8080/ws ...\n";
+  // --- WebSocket connection 
+ let ws;
 
-  wsBox.append(wsTitle, wsLog);
+try {
+  ws = new WebSocket("ws://localhost:8080/ws");
 
-  // --- WebSocket connect (for testing broadcast) ---
-  let ws;
-  try {
-    ws = new WebSocket("ws://localhost:8080/ws");
-    ws.onopen = () => {
-      wsLog.textContent += "✅ WS connected\n";
-    };
-    ws.onmessage = (e) => {
-      wsLog.textContent += `📩 ${e.data}\n`;
-    };
-    ws.onclose = () => {
-      wsLog.textContent += "❌ WS closed\n";
-    };
-    ws.onerror = () => {
-      wsLog.textContent += "⚠️ WS error\n";
-    };
-  } catch {
-    wsLog.textContent += "⚠️ WS failed to start\n";
-  }
+  ws.onopen = () => {
+    console.log("✅ WS connected");
+  };
+
+  ws.onclose = (e) => {
+    console.log("❌ WS closed",);
+  };
+
+  ws.onerror = (e) => {
+    console.log("⚠️ WS error", e);
+  };
+} catch (err) {
+  console.log("⚠️ WS failed to start", err);
+}
+
 
   // --- Create Post (HTTP) ---
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     result.textContent = "Creating post...";
+
+    if (!checker( postTitle.value.trim())) {
+      alert("invalide title cher")
+      return
+    }
+    if (!checker(content.value.trim())) {
+      alert("invalide content cher")
+      return
+    }
 
     const payload = {
       category: category.value.trim(),
@@ -118,6 +119,17 @@ export function renderCreatePost(app) {
   form.append(postTitle, content, category, createBtn);
 
   card.append(title, backBtn, form, result);
-  container.append(card, wsBox);
+  container.append(card);
   app.appendChild(container);
+}
+
+
+const checker = (str,where) => {
+  for (const char of str) {
+    const code = char.charCodeAt(0);
+    if (code < 32 || code > 126) {
+      return false;
+    }
+  }
+  return true;
 }

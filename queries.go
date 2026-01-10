@@ -430,7 +430,7 @@ func ListUsers(db *sql.DB, currentUserID int) ([]SimpleUser, error) {
 		       ) AS has_chat
 		FROM users u
 		WHERE u.id != ?
-		ORDER BY has_chat DESC, last_message_time DESC, u.nickname ASC
+		ORDER BY has_chat DESC, last_message_time DESC, LOWER(u.nickname) ASC
 	`, currentUserID, currentUserID, currentUserID, currentUserID, currentUserID, currentUserID, currentUserID)
 	if err != nil {
 		return nil, err
