@@ -34,10 +34,12 @@ export function renderCreatePost(app) {
   const postTitle = document.createElement("input");
   postTitle.placeholder = "Title";
   postTitle.required = true;
+  postTitle.maxLength = 150;
 
   const content = document.createElement("textarea");
   content.placeholder = "Content";
   content.required = true;
+  content.maxLength = 300;
 
   const createBtn = document.createElement("button");
   createBtn.className = "btn";
@@ -47,42 +49,47 @@ export function renderCreatePost(app) {
   const result = document.createElement("div");
   result.className = "muted";
 
+  // --- WebSocket connection
+  let ws;
 
+  try {
+    ws = new WebSocket("ws://localhost:8080/ws");
 
-  // --- WebSocket connection 
- let ws;
+    ws.onopen = () => {
+      console.log("✅ WS connected");
+    };
 
-try {
-  ws = new WebSocket("ws://localhost:8080/ws");
+    ws.onclose = (e) => {
+      console.log("❌ WS closed");
+    };
 
-  ws.onopen = () => {
-    console.log("✅ WS connected");
-  };
-
-  ws.onclose = (e) => {
-    console.log("❌ WS closed",);
-  };
-
-  ws.onerror = (e) => {
-    console.log("⚠️ WS error", e);
-  };
-} catch (err) {
-  console.log("⚠️ WS failed to start", err);
-}
-
+    ws.onerror = (e) => {
+      console.log("⚠️ WS error", e);
+    };
+  } catch (err) {
+    console.log("⚠️ WS failed to start", err);
+  }
 
   // --- Create Post (HTTP) ---
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     result.textContent = "Creating post...";
 
-    if (!checker( postTitle.value.trim())) {
-      alert("invalide title cher")
-      return
+    if (!postChecker(postTitle.value.trim())) {
+      alert("invalide title cher");
+      return;
     }
-    if (!checker(content.value.trim())) {
-      alert("invalide content cher")
-      return
+    if (postTitle.value.trim().length > 150) {
+      alert("Title too long (max 150 chars)");
+      return;
+    }
+    if (!postChecker(content.value.trim())) {
+      alert("invalide content cher");
+      return;
+    }
+    if (content.value.trim().length > 300) {
+      alert("Content too long (max 300 chars)");
+      return;
     }
 
     const payload = {
@@ -123,13 +130,27 @@ try {
   app.appendChild(container);
 }
 
+const emojiRegex = /\p{Extended_Pictographic}/u;
 
-const checker = (str,where) => {
+const isArabic = (codePoint) => {
+  return (
+    (codePoint >= 0x0600 && codePoint <= 0x06ff) ||
+    (codePoint >= 0x0750 && codePoint <= 0x077f) ||
+    (codePoint >= 0x08a0 && codePoint <= 0x08ff) ||
+    (codePoint >= 0xfb50 && codePoint <= 0xfdff) ||
+    (codePoint >= 0xfe70 && codePoint <= 0xfeff)
+  );
+};
+
+export const postChecker = (str) => {
   for (const char of str) {
-    const code = char.charCodeAt(0);
-    if (code < 32 || code > 126) {
+    const codePoint = char.codePointAt(0);
+    const isBasicLatin = codePoint >= 32 && codePoint <= 126;
+    const isNewline = codePoint === 10 || codePoint === 13;
+    const isEmoji = emojiRegex.test(char);
+    if (!isBasicLatin && !isArabic(codePoint) && !isEmoji && !isNewline) {
       return false;
     }
   }
   return true;
-}
+};

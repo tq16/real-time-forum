@@ -45,47 +45,47 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func healthHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Method not allowed"})
-		return
-	}
-	writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Server is running ✅"})
-}
+// func healthHandler(w http.ResponseWriter, r *http.Request) {
+// 	if r.Method != http.MethodGet {
+// 		writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Method not allowed"})
+// 		return
+// 	}
+// 	writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Server is running ✅"})
+// }
 
-func loginHandler(w http.ResponseWriter, r *http.Request) {
+// func loginHandler(w http.ResponseWriter, r *http.Request) {
 
-	if r.Method == http.MethodOptions {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
+// 	if r.Method == http.MethodOptions {
+// 		w.Header().Set("Access-Control-Allow-Origin", "*")
+// 		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+// 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+// 		w.WriteHeader(http.StatusNoContent)
+// 		return
+// 	}
 
-	if r.Method != http.MethodPost {
-		writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use POST"})
-		return
-	}
+// 	if r.Method != http.MethodPost {
+// 		writeJSON(w, http.StatusMethodNotAllowed, APIResponse{OK: false, Message: "Use POST"})
+// 		return
+// 	}
 
-	var req LoginRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Invalid JSON"})
-		return
-	}
+// 	var req LoginRequest
+// 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+// 		writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Invalid JSON"})
+// 		return
+// 	}
 
-	if req.Username == "" || req.Password == "" {
-		writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Missing username or password"})
-		return
-	}
+// 	if req.Username == "" || req.Password == "" {
+// 		writeJSON(w, http.StatusBadRequest, APIResponse{OK: false, Message: "Missing username or password"})
+// 		return
+// 	}
 
-	if req.Username == "admin" && req.Password == "1234" {
-		writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Login success 🎉"})
-		return
-	}
+// 	if req.Username == "admin" && req.Password == "1234" {
+// 		writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Login success 🎉"})
+// 		return
+// 	}
 
-	writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Wrong credentials"})
-}
+// 	writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Wrong credentials"})
+// }
 
 func registerHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

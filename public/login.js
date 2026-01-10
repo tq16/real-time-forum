@@ -1,3 +1,5 @@
+import { checker } from "./register.js";
+
 export function renderLogin(app, navigate) {
   app.innerHTML = "";
 
@@ -44,6 +46,15 @@ export function renderLogin(app, navigate) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     result.textContent = "Logging in...";
+
+    if (!checker(userInput.value.trim())) {
+      result.textContent = "Invalid username or email.";
+      return;
+    }
+    if (!checker(passInput.value)) {
+      result.textContent = "Invalid password.";
+      return;
+    }
 
     try {
       const res = await fetch("/api/login", {

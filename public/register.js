@@ -1,3 +1,13 @@
+export const checker = (str) => {
+  for (const char of str) {
+    const code = char.charCodeAt(0);
+    if (code < 32 || code > 126) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export function renderRegister(app, navigate) {
   const container = document.createElement("div");
   container.className = "auth-grid";
@@ -22,10 +32,13 @@ export function renderRegister(app, navigate) {
   }
 
   const nickname = input("Nickname");
+  nickname.maxLength = 25;
   const email = input("Email", "email");
   const password = input("Password", "password");
   const firstName = input("First Name");
+  firstName.maxLength = 15;
   const lastName = input("Last Name");
+  lastName.maxLength = 15;
 
   const age = document.createElement("input");
   age.type = "number";
@@ -81,6 +94,39 @@ export function renderRegister(app, navigate) {
 
       if (!gender.value) {
         result.textContent = "Please select gender.";
+        return;
+      }
+
+      if (!checker(nickname.value.trim())) {
+        result.textContent = "Invalid nickname.";
+        return;
+      }
+      if (nickname.value.trim().length > 25) {
+        result.textContent = "Nickname too long (max 25 chars).";
+        return;
+      }
+      if (!checker(email.value.trim())) {
+        result.textContent = "Invalid email.";
+        return;
+      }
+      if (!checker(password.value)) {
+        result.textContent = "Invalid password.";
+        return;
+      }
+      if (!checker(firstName.value.trim())) {
+        result.textContent = "Invalid first name.";
+        return;
+      }
+      if (firstName.value.trim().length > 15) {
+        result.textContent = "First name too long (max 15 chars).";
+        return;
+      }
+      if (!checker(lastName.value.trim())) {
+        result.textContent = "Invalid last name.";
+        return;
+      }
+      if (lastName.value.trim().length > 15) {
+        result.textContent = "Last name too long (max 15 chars).";
         return;
       }
 

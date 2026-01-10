@@ -1,3 +1,6 @@
+import { postChecker } from "./createPost.js";
+
+
 // ✅ Chat Modal Factory
 export function makeChatModal() {
   const overlay = document.createElement("div");
@@ -146,6 +149,10 @@ export async function openChat(u, state, makeChatModal) {
 
       const text = modal.chatInput.value.trim();
       if (!text) return;
+      if (!postChecker(text)) {
+        modal.chatStatus.textContent = "Invalid message content";
+        return;
+      }
 
       if (!state.activeChatUser) {
         modal.chatStatus.textContent = "Select a user first";

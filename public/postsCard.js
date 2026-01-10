@@ -181,6 +181,7 @@ function makePostModal(p, postsList) {
   commentInput.className = "comment-input";
   commentInput.placeholder = "Add a comment...";
   commentInput.rows = 3;
+  commentInput.maxLength = 80;
 
   const commentBtnRow = document.createElement("div");
   commentBtnRow.className = "comment-btn-row";
@@ -253,6 +254,10 @@ function makePostModal(p, postsList) {
     const text = commentInput.value.trim();
     if (!text) {
       commentStatus.textContent = "Comment cannot be empty";
+      return;
+    }
+    if (text.length > 80) {
+      commentStatus.textContent = "Comment too long (max 80 chars)";
       return;
     }
 
