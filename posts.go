@@ -82,12 +82,14 @@ func createPostHandler(db *sql.DB) http.HandlerFunc {
 		}
 
 		// ✅ broadcast to everyone connected
+		gender, _ := GetUserGenderByID(db, userID)
 		hub.Broadcast(map[string]any{
 			"type": "new_post",
 			"post": map[string]any{
 				"id":        postID,
 				"userID":    userID,
 				"nickname":  nickname,
+				"gender":    gender,
 				"category":  req.Category,
 				"title":     req.Title,
 				"content":   req.Content,

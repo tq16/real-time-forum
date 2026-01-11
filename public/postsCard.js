@@ -2,7 +2,7 @@ export function PostCard(p, postsList) {
   const item = document.createElement("div");
   item.className = "post-item";
   item.dataset.postId = p.id || p.ID || p.Id || 0;
-
+  
   // Build DOM for the post body
   const body = document.createElement("div");
   body.className = "post-body";
@@ -13,13 +13,18 @@ export function PostCard(p, postsList) {
   headRow.style.justifyContent = "space-between";
 
   const left = document.createElement("div");
-  const badge = document.createElement("span");
-  badge.className = "badge";
-  badge.textContent = p.category;
+  left.className = "post-user";
+
+  const avatar = document.createElement("img");
+  avatar.className = "post-avatar";
+  avatar.alt = "User avatar";
+  avatar.src = getGenderAvatar(p.gender ?? p.Gender);
+
   const by = document.createElement("span");
-  by.className = "muted-sm";
-  by.innerHTML = `by <b>${p.nickname}</b>`;
-  left.append(badge, by);
+  by.className = "post-user-name";
+  by.textContent = p.nickname || "Unknown";
+
+  left.append(avatar, by);
 
   const date = document.createElement("div");
   date.className = "muted-sm";
@@ -27,14 +32,23 @@ export function PostCard(p, postsList) {
 
   headRow.append(left, date);
 
+  const titleRow = document.createElement("div");
+  titleRow.className = "row";
+
   const h3 = document.createElement("h3");
   h3.textContent = p.title;
+
+  const badge = document.createElement("span");
+  badge.className = "badge";
+  badge.textContent = p.category || "";
+
+  titleRow.append(h3, badge);
 
   const contentDiv = document.createElement("div");
   contentDiv.className = "muted";
   contentDiv.textContent = p.content;
 
-  body.append(headRow, h3, contentDiv);
+  body.append(headRow, titleRow, contentDiv);
   item.appendChild(body);
 
   // reactions area
@@ -123,6 +137,15 @@ export function PostCard(p, postsList) {
   return item;
 }
 
+function getGenderAvatar(gender) {
+  const g = String(gender || "")
+    .trim()
+    .toLowerCase();
+  if (g === "male" || g === "m") return "/img/male.png";
+  if (g === "female" || g === "f") return "/img/female.png";
+  return "/img/other.png";
+}
+
 function makePostModal(p, postsList) {
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay";
@@ -144,6 +167,20 @@ function makePostModal(p, postsList) {
   meta.className = "muted-sm";
   meta.textContent = `${p.category} • by ${p.nickname} • ${p.createdAt || ""}`;
 
+  const modalUser = document.createElement("div");
+  modalUser.className = "post-modal-user";
+
+  const modalAvatar = document.createElement("img");
+  modalAvatar.className = "post-avatar";
+  modalAvatar.alt = "User avatar";
+  modalAvatar.src = getGenderAvatar(p.gender ?? p.Gender);
+
+  const modalName = document.createElement("div");
+  modalName.className = "post-user-name";
+  modalName.textContent = p.nickname || "Unknown";
+
+  modalUser.append(modalAvatar, modalName);
+
   const contentEl = document.createElement("div");
   contentEl.className = "content";
   contentEl.textContent = p.content;
@@ -163,7 +200,7 @@ function makePostModal(p, postsList) {
 
   actions.append(likeDisplay, dislikeDisplay);
 
-  dialog.append(closeBtn, titleEl, meta, contentEl, actions);
+  dialog.append(closeBtn, titleEl, modalUser, meta, contentEl, actions);
 
   // comments section
   const commentSection = document.createElement("div");
@@ -219,8 +256,22 @@ function makePostModal(p, postsList) {
             commentItem.className = "comment-item";
 
             const cmtUser = document.createElement("div");
-            cmtUser.className = "user";
-            cmtUser.textContent = `${c.nickname} • ${c.createdAt || ""}`;
+            cmtUser.className = "comment-user";
+
+            const cmtAvatar = document.createElement("img");
+            cmtAvatar.className = "comment-avatar";
+            cmtAvatar.alt = "Comment user avatar";
+            cmtAvatar.src = getGenderAvatar(c.gender ?? c.Gender);
+
+            const cmtName = document.createElement("div");
+            cmtName.className = "comment-user-name";
+            cmtName.textContent = c.nickname || "Unknown";
+
+            const cmtMeta = document.createElement("div");
+            cmtMeta.className = "comment-user-meta";
+            cmtMeta.textContent = c.createdAt || "";
+
+            cmtUser.append(cmtAvatar, cmtName, cmtMeta);
 
             const cmtText = document.createElement("div");
             cmtText.className = "text";
@@ -320,11 +371,15 @@ function makePostModal(p, postsList) {
     if (db) dislikeDisplay.querySelector(".count").textContent = db.textContent;
     likeDisplay.classList.toggle(
       "active",
-      node.querySelector(".reaction-btn:nth-of-type(1)")?.classList.contains("active")
+      node
+        .querySelector(".reaction-btn:nth-of-type(1)")
+        ?.classList.contains("active")
     );
     dislikeDisplay.classList.toggle(
       "active",
-      node.querySelector(".reaction-btn:nth-of-type(2)")?.classList.contains("active")
+      node
+        .querySelector(".reaction-btn:nth-of-type(2)")
+        ?.classList.contains("active")
     );
   }
 
@@ -342,8 +397,12 @@ function makePostModal(p, postsList) {
           const db = node.querySelector(".reaction-btn:nth-of-type(2) .count");
           if (lb) lb.textContent = data.likes ?? 0;
           if (db) db.textContent = data.dislikes ?? 0;
-          node.querySelector(".reaction-btn:nth-of-type(1)")?.classList.toggle("active", !!data.youLiked);
-          node.querySelector(".reaction-btn:nth-of-type(2)")?.classList.toggle("active", !!data.youDisliked);
+          node
+            .querySelector(".reaction-btn:nth-of-type(1)")
+            ?.classList.toggle("active", !!data.youLiked);
+          node
+            .querySelector(".reaction-btn:nth-of-type(2)")
+            ?.classList.toggle("active", !!data.youDisliked);
         }
         p.likes = data.likes ?? 0;
         p.dislikes = data.dislikes ?? 0;
@@ -366,8 +425,12 @@ function makePostModal(p, postsList) {
           const db = node.querySelector(".reaction-btn:nth-of-type(2) .count");
           if (lb) lb.textContent = data.likes ?? 0;
           if (db) db.textContent = data.dislikes ?? 0;
-          node.querySelector(".reaction-btn:nth-of-type(1)")?.classList.toggle("active", !!data.youLiked);
-          node.querySelector(".reaction-btn:nth-of-type(2)")?.classList.toggle("active", !!data.youDisliked);
+          node
+            .querySelector(".reaction-btn:nth-of-type(1)")
+            ?.classList.toggle("active", !!data.youLiked);
+          node
+            .querySelector(".reaction-btn:nth-of-type(2)")
+            ?.classList.toggle("active", !!data.youDisliked);
         }
         p.likes = data.likes ?? 0;
         p.dislikes = data.dislikes ?? 0;

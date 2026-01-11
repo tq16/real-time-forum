@@ -194,6 +194,7 @@ func GetPosts(db *sql.DB) ([]QueryPost, error) {
 type ExtendedPost struct {
 	ID          int    `json:"id"`
 	Nickname    string `json:"nickname"`
+	Gender      string `json:"gender"`
 	Category    string `json:"category"`
 	Title       string `json:"title"`
 	Content     string `json:"content"`
@@ -211,7 +212,7 @@ func GetPostsWithReactions(db *sql.DB, userID int) ([]ExtendedPost, error) {
 	// aggregate reactions per post; subquery picks user's reaction if any
 	rows, err := db.Query(`
     SELECT
-      p.id, u.nickname, p.category, p.title, p.content, p.created_at,
+      p.id, u.nickname, u.gender, p.category, p.title, p.content, p.created_at,
       COALESCE(SUM(CASE WHEN r.kind = 'like' THEN 1 ELSE 0 END), 0) AS likes,
       COALESCE(SUM(CASE WHEN r.kind = 'dislike' THEN 1 ELSE 0 END), 0) AS dislikes,
       (SELECT kind FROM reactions rr WHERE rr.user_id = ? AND rr.post_id = p.id LIMIT 1) as youkind
@@ -230,7 +231,7 @@ func GetPostsWithReactions(db *sql.DB, userID int) ([]ExtendedPost, error) {
 	for rows.Next() {
 		var p ExtendedPost
 		var youkind sql.NullString
-		if err := rows.Scan(&p.ID, &p.Nickname, &p.Category, &p.Title, &p.Content, &p.CreatedAt, &p.Likes, &p.Dislikes, &youkind); err == nil {
+		if err := rows.Scan(&p.ID, &p.Nickname, &p.Gender, &p.Category, &p.Title, &p.Content, &p.CreatedAt, &p.Likes, &p.Dislikes, &youkind); err == nil {
 			if youkind.Valid {
 				p.YouLiked = (youkind.String == "like")
 				p.YouDisliked = (youkind.String == "dislike")
@@ -239,6 +240,12 @@ func GetPostsWithReactions(db *sql.DB, userID int) ([]ExtendedPost, error) {
 		}
 	}
 	return out, nil
+}
+
+func GetUserGenderByID(db *sql.DB, userID int) (string, error) {
+	var gender string
+	err := db.QueryRow(`SELECT gender FROM users WHERE id = ?`, userID).Scan(&gender)
+	return gender, err
 }
 
 func InsertPost(db *sql.DB, userID int, category, title, content string) (postID int64, nickname, createdAt string, err error) {
@@ -260,6 +267,7 @@ type Comment struct {
 	PostID    int    `json:"postId"`
 	UserID    int    `json:"userId"`
 	Nickname  string `json:"nickname"`
+	Gender    string `json:"gender"`
 	Text      string `json:"text"`
 	CreatedAt string `json:"createdAt"`
 }
@@ -278,7 +286,7 @@ func CreateComment(db *sql.DB, userID, postID int, text string) (commentID int64
 }
 
 func GetCommentsForPost(db *sql.DB, postID int) ([]Comment, error) {
-	rows, err := db.Query(`SELECT c.id, c.post_id, c.user_id, u.nickname, c.text, c.created_at FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? ORDER BY c.id DESC`, postID)
+	rows, err := db.Query(`SELECT c.id, c.post_id, c.user_id, u.nickname, u.gender, c.text, c.created_at FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? ORDER BY c.id DESC`, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -286,7 +294,7 @@ func GetCommentsForPost(db *sql.DB, postID int) ([]Comment, error) {
 	var out []Comment
 	for rows.Next() {
 		var c Comment
-		if err := rows.Scan(&c.ID, &c.PostID, &c.UserID, &c.Nickname, &c.Text, &c.CreatedAt); err == nil {
+		if err := rows.Scan(&c.ID, &c.PostID, &c.UserID, &c.Nickname, &c.Gender, &c.Text, &c.CreatedAt); err == nil {
 			out = append(out, c)
 		}
 	}
