@@ -35,6 +35,8 @@ export function renderRegister(app, navigate) {
   nickname.maxLength = 25;
   const email = input("Email", "email");
   const password = input("Password", "password");
+  password.minLength = 8;
+  password.maxLength = 15;
   const firstName = input("First Name");
   firstName.maxLength = 15;
   const lastName = input("Last Name");
@@ -109,8 +111,21 @@ export function renderRegister(app, navigate) {
         result.textContent = "Invalid email.";
         return;
       }
+      if (!/^[^@\s]+@gmail\.com$/i.test(email.value.trim())) {
+        result.textContent = "Email must be a @gmail.com address.";
+        return;
+      }
       if (!checker(password.value)) {
         result.textContent = "Invalid password.";
+        return;
+      }
+      if (password.value.length < 8 || password.value.length > 15) {
+        result.textContent = "Password must be 8-15 characters.";
+        return;
+      }
+      if (!/[A-Z]/.test(password.value) || !/[^A-Za-z0-9]/.test(password.value)) {
+        result.textContent =
+          "Password must include 1 uppercase letter and 1 special character.";
         return;
       }
       if (!checker(firstName.value.trim())) {

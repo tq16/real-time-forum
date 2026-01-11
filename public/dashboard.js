@@ -275,6 +275,7 @@ export async function renderDashboard(app, navigate) {
         } else {
           btn.classList.add("offline");
         }
+        btn.disabled = !u.isOnline;
 
         // add unread dot
         const dot = document.createElement("span");
@@ -285,6 +286,10 @@ export async function renderDashboard(app, navigate) {
         btn.appendChild(dot);
 
         btn.addEventListener("click", () => {
+          if (btn.classList.contains("offline")) {
+            usersStatus.textContent = `${u.nickname} is offline`;
+            return;
+          }
           openChat(u, chatState, makeChatModal);
         });
 
@@ -306,6 +311,7 @@ export async function renderDashboard(app, navigate) {
       btn.classList.remove("online");
       btn.classList.add("offline");
     }
+    btn.disabled = !u.isOnline;
 
     const dot = btn.querySelector(".dot");
     if (dot) {
