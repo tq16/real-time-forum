@@ -1,38 +1,180 @@
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap");
+
 :root {
-  --bg: #f7f8fb;
-  --card: #ffffff;
-  --muted: #6b7280;
-  --accent: #2563eb;
-  --accent-contrast: #ffffff;
-  --danger: #ef4444;
-  --radius: 8px;
-  --max-width: 1000px;
+  --bg: #0a0f1a;
+  --card: #111827;
+  --muted: #9aa4b2;
+  --accent: #7c3aed;
+  --accent-contrast: #0b1020;
+  --danger: #fb7185;
+  --radius: 12px;
+  --max-width: 1100px;
   --gap: 16px;
   --pad: 18px;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-    Roboto, "Helvetica Neue", Arial;
+  --ring: rgba(124, 58, 237, 0.3);
+  --shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.5);
+  --shadow-md: 0 16px 30px rgba(2, 6, 23, 0.65);
+  --border: rgba(148, 163, 184, 0.2);
+  --surface: #0f172a;
+  --surface-2: #0b1324;
+  --glow-1: 0 0 14px rgba(124, 58, 237, 0.45);
+  --glow-2: 0 0 22px rgba(56, 189, 248, 0.35);
+  --glow-3: 0 0 26px rgba(34, 211, 238, 0.35);
+  font-family: "Space Grotesk", "Segoe UI", Tahoma, sans-serif;
 }
 
 * {
   box-sizing: border-box;
 }
 html,
-body {
+body,
+#app {
   height: 100%;
 }
 body {
   margin: 0;
-  background: var(--bg);
-  color: #111827;
+  background: radial-gradient(900px circle at 5% -10%, rgba(124, 58, 237, 0.25) 0, transparent 55%),
+    radial-gradient(700px circle at 100% 0%, rgba(56, 189, 248, 0.18) 0, transparent 45%),
+    var(--bg);
+  color: #e5e7eb;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.4;
+  overflow: hidden;
+}
+
+@keyframes slideDownFade {
+  from {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideUpFade {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInLeftFade {
+  from {
+    transform: translateX(-40px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes chatPopFromSidebar {
+  from {
+    transform: translateX(-60px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes chatPopToSidebar {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-60px);
+    opacity: 0;
+  }
+}
+
+@keyframes profilePopUp {
+  from {
+    transform: translateY(40px) scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes profilePopDown {
+  from {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-40px) scale(0.98);
+    opacity: 0;
+  }
+}
+
+@keyframes createPostSlideIn {
+  from {
+    transform: translateX(60px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes createPostSlideOut {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(60px);
+    opacity: 0;
+  }
+}
+
+@keyframes postModalIn {
+  from {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes postModalOut {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+}
+
+#app {
+  min-height: 100vh;
 }
 
 .site {
   max-width: var(--max-width);
-  margin: 24px auto;
-  padding: 0 16px;
+  margin: 0 auto;
+  padding: 16px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Header / Navigation */
@@ -60,7 +202,7 @@ body {
   border-radius: 6px;
 }
 .nav a:hover {
-  background: rgba(37, 99, 235, 0.08);
+  background: rgba(14, 165, 164, 0.12);
   color: var(--accent);
 }
 
@@ -75,8 +217,8 @@ body {
   background: var(--card);
   border-radius: var(--radius);
   padding: var(--pad);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04),
-    0 6px 12px rgba(15, 23, 42, 0.03);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 .card h2 {
@@ -94,21 +236,27 @@ label {
 input[type="text"],
 input[type="password"],
 input[type="email"],
+input[type="number"],
 textarea,
 select {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #e6e9ef;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: transparent;
+  background: var(--surface);
+  color: #e5e7eb;
   font-size: 0.95rem;
   outline: none;
+}
+input::placeholder,
+textarea::placeholder {
+  color: rgba(148, 163, 184, 0.7);
 }
 input:focus,
 textarea:focus,
 select:focus {
-  border-color: rgba(37, 99, 235, 0.8);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.06);
+  border-color: rgba(124, 58, 237, 0.9);
+  box-shadow: 0 0 0 3px var(--ring);
 }
 textarea {
   min-height: 100px;
@@ -117,21 +265,38 @@ textarea {
 
 .btn {
   display: inline-block;
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: linear-gradient(135deg, #7c3aed, #38bdf8);
+  color: #0b1020;
   padding: 10px 14px;
   border-radius: 6px;
   text-decoration: none;
   border: none;
   cursor: pointer;
   font-weight: 600;
+  box-shadow: 0 10px 18px rgba(56, 189, 248, 0.35), var(--glow-1);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 22px rgba(56, 189, 248, 0.45), var(--glow-2);
 }
 .btn.secondary {
-  background: #f3f4f6;
-  color: #111827;
+  background: #1f2937;
+  color: #e5e7eb;
+  box-shadow: none;
+}
+.btn-secondary {
+  background: #1f2937;
+  color: #e5e7eb;
+  border: 1px solid var(--border);
+  padding: 10px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
 }
 .btn.danger {
-  background: var(--danger);
+  background: linear-gradient(135deg, #fb7185, #f43f5e);
+  color: #0b1020;
 }
 
 .reaction-btn {
@@ -140,8 +305,9 @@ textarea {
   align-items: center;
   padding: 6px 10px;
   border-radius: 8px;
-  background: #f3f4f6;
-  border: 1px solid #e6e9ef;
+  background: #0f172a;
+  border: 1px solid rgba(124, 58, 237, 0.25);
+  color: #e5e7eb;
   cursor: pointer;
 }
 .reaction-btn .count {
@@ -149,13 +315,15 @@ textarea {
   margin-left: 6px;
 }
 .reaction-btn.active {
-  background: rgba(37, 99, 235, 0.12);
-  border-color: rgba(37, 99, 235, 0.18);
+  background: rgba(124, 58, 237, 0.18);
+  border-color: rgba(124, 58, 237, 0.4);
+  box-shadow: var(--glow-1);
 }
 
 /* sidebar-card alias (used by JS) */
 .sidebar-card {
   min-width: 180px;
+  animation: slideInLeftFade 0.55s ease both;
 }
 
 /* Modal styles (create post modal) */
@@ -165,7 +333,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(2, 6, 23, 0.4);
+  background: rgba(2, 6, 23, 0.7);
   z-index: 1000;
 }
 .modal {
@@ -245,14 +413,18 @@ textarea {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), transparent);
+  background: linear-gradient(135deg, rgba(17, 24, 39, 0.95), rgba(15, 23, 42, 0.85));
+  border: 1px solid rgba(124, 58, 237, 0.35);
+  box-shadow: var(--shadow-sm), var(--glow-1);
   border-radius: 10px;
+  animation: slideDownFade 0.5s ease both;
 }
 .search {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #f3f4f6;
+  background: #111827;
+  border: 1px solid rgba(124, 58, 237, 0.3);
   padding: 6px 8px;
   border-radius: 8px;
 }
@@ -267,7 +439,7 @@ textarea {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #60a5fa, #a78bfa);
+  background: linear-gradient(135deg, #7c3aed, #38bdf8);
   display: inline-block;
   color: white;
   font-weight: 700;
@@ -278,8 +450,8 @@ textarea {
 
 .badge {
   display: inline-block;
-  background: #eef2ff;
-  color: var(--accent);
+  background: rgba(124, 58, 237, 0.18);
+  color: #c4b5fd;
   padding: 4px 8px;
   border-radius: 999px;
   font-size: 0.8rem;
@@ -327,9 +499,13 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: 70vh;
   overflow-y: auto;
   padding-right: 4px;
+  flex: 1;
+  min-height: 0;
+  max-height: calc(100vh - 260px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 58, 237, 0.6) rgba(15, 23, 42, 0.6);
 }
 .post-item {
   display: flex;
@@ -338,14 +514,14 @@ textarea {
   padding: 16px;
   min-height: 200px;
   border-radius: 10px;
-  background: linear-gradient(180deg, #fff, #fbfdff);
-  border: 1px solid #f1f5f9;
+  background: linear-gradient(180deg, #111827, #0b1324);
+  border: 1px solid rgba(148, 163, 184, 0.12);
   overflow-wrap: anywhere;
   word-break: break-word;
 }
 .post-item:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.06);
+  box-shadow: var(--shadow-md);
 }
 .post-item .muted {
   overflow-wrap: anywhere;
@@ -357,6 +533,7 @@ textarea {
   overflow: hidden;
   line-height: 1.4;
   max-height: calc(1.4em * 4);
+  color: var(--muted);
 }
 
 /* Code / preformatted */
@@ -424,13 +601,18 @@ a:hover {
 }
 
 .post-modal {
-  background: #fff;
+  background: var(--card);
   padding: 18px;
   border-radius: 8px;
   min-width: 320px;
   max-width: 800px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border);
   position: relative;
+  animation: postModalIn 0.35s ease-out both;
+}
+.modal-overlay.is-closing .post-modal {
+  animation: postModalOut 0.3s ease-in both;
 }
 
 .post-modal .close-btn {
@@ -457,6 +639,14 @@ a:hover {
   white-space: pre-wrap;
   margin-top: 12px;
   margin-bottom: 14px;
+  color: #e5e7eb;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 58, 237, 0.6) rgba(15, 23, 42, 0.6);
 }
 
 .post-modal .actions {
@@ -468,7 +658,7 @@ a:hover {
 /* Comments section */
 .comments-section {
   margin-top: 18px;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--border);
   padding-top: 12px;
   width: 100%;
   box-sizing: border-box;
@@ -488,7 +678,9 @@ a:hover {
 .comment-input {
   padding: 8px;
   border-radius: 4px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: #e5e7eb;
   font-family: inherit;
   font-size: 0.95rem;
 }
@@ -523,14 +715,18 @@ a:hover {
   max-height: 300px;
   overflow-y: auto;
   margin-top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
 }
 
 .comment-item {
   margin-bottom: 12px;
   padding: 8px;
-  background: #f9f9f9;
+  background: #111827;
   border-radius: 4px;
-  border-left: 3px solid #007bff;
+  border-left: 3px solid var(--accent);
 }
 
 .comment-item .user {
@@ -541,6 +737,7 @@ a:hover {
 .comment-item .text {
   margin-top: 4px;
   white-space: pre-wrap;
+  color: #e5e7eb;
 }
 
 /* Create post modal (dashboard.js) */
@@ -553,18 +750,43 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(2, 6, 23, 0.7);
   z-index: 9999;
 }
 
 .create-post-card {
   position: relative;
-  background: #fff;
-  padding: 18px;
+  background: var(--card);
+  padding: 24px;
   border-radius: 8px;
-  min-width: 320px;
-  max-width: 700px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  min-width: 0;
+  width: min(90vw, 280px);
+  box-shadow: var(--shadow-md);
+  animation: createPostSlideIn 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.create-post-modal.is-closing .create-post-card {
+  animation: createPostSlideOut 0.35s cubic-bezier(0.4, 0, 0.6, 1) both;
+}
+
+.create-post-modal .site {
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  height: auto;
+  width: 50%;
+  align-items: center;
+}
+
+.create-post-modal .site .create-post-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.create-post-shell {
+  width: 100%;
+  display: flex;
+  justify-content: center;
 }
 
 .create-post-card .back-btn {
@@ -585,6 +807,7 @@ a:hover {
 
 .post-status-box {
   margin-top: 14px;
+  color: var(--muted);
 }
 
 /* Auth (login / register) centered grid */
@@ -593,13 +816,15 @@ a:hover {
   display: grid;
   place-items: center;
   padding: 24px;
+  background: transparent;
 }
 .auth-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 720px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  background: var(--card);
 }
 .auth-card form {
   display: flex;
@@ -614,18 +839,103 @@ a:hover {
   gap: 12px;
   justify-content: space-between;
   margin-bottom: 18px;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, rgba(17, 24, 39, 0.95), rgba(15, 23, 42, 0.85));
+  border: 1px solid rgba(124, 58, 237, 0.35);
+  box-shadow: var(--shadow-sm), var(--glow-1);
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+#profileBtn,
+#createPostBtn,
+#logoutBtn {
+  border: 1px solid rgba(124, 58, 237, 0.3);
+  background: #0f172a;
+  color: #e5e7eb;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+#profileBtn:hover,
+#createPostBtn:hover,
+#logoutBtn:hover {
+  background: rgba(124, 58, 237, 0.2);
+  box-shadow: var(--shadow-sm), var(--glow-1);
+  transform: translateY(-1px);
+}
+
+#createPostBtn {
+  background: linear-gradient(135deg, #7c3aed, #38bdf8);
+  color: #0b1020;
+  border: none;
+  box-shadow: 0 10px 18px rgba(56, 189, 248, 0.35), var(--glow-1);
+}
+
+#createPostBtn:hover {
+  background: linear-gradient(135deg, #8b5cf6, #22d3ee);
+  box-shadow: 0 14px 22px rgba(56, 189, 248, 0.45), var(--glow-2);
+}
+
+#logoutBtn {
+  background: linear-gradient(135deg, #ef4444, #f43f5e);
+  color: #0b1020;
+  border-color: rgba(248, 113, 113, 0.6);
+  box-shadow: 0 10px 18px rgba(239, 68, 68, 0.35), 0 0 14px rgba(248, 113, 113, 0.5);
+}
+
+#logoutBtn:hover {
+  background: linear-gradient(135deg, #f43f5e, #ef4444);
+  box-shadow: 0 14px 22px rgba(239, 68, 68, 0.45), 0 0 18px rgba(248, 113, 113, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar,
+  .sidebar,
+  .posts-grid,
+  .chat-modal,
+  .profile-modal,
+  .post-modal {
+    animation: none;
+  }
+  .chat-modal-overlay.is-closing .chat-modal {
+    animation: none;
+  }
+  .profile-modal-overlay.is-closing .profile-modal {
+    animation: none;
+  }
+  .modal-overlay.is-closing .post-modal {
+    animation: none;
+  }
+  .create-post-modal.is-closing .create-post-card {
+    animation: none;
+  }
+  .create-post-card {
+    animation: none;
+  }
 }
 .dashboard-layout {
   display: grid;
   grid-template-columns: 260px 1fr;
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
+  min-height: 0;
+  flex: 1;
 }
 .sidebar {
   min-width: 180px;
+  animation: slideInLeftFade 0.55s ease both;
 }
 .posts-grid {
-  min-height: 560px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  animation: slideUpFade 0.6s ease both;
+  min-height: 0;
+  height: 100%;
 }
 
 @media (max-width: 900px) {
@@ -661,6 +971,7 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-height: 0;
 }
 
 .users-list {
@@ -668,20 +979,26 @@ a:hover {
   flex-direction: column;
   gap: 8px;
   margin-top: 10px;
+  max-height: 48vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 58, 237, 0.6) rgba(15, 23, 42, 0.6);
 }
 
 .user-row {
   text-align: left;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid #e6e9ef;
-  background: #fff;
+  border: 1px solid var(--border);
+  background: #0f172a;
+  color: #e5e7eb;
   cursor: pointer;
   position: relative;
   padding-left: 26px;
 }
 .user-row:hover {
-  background: #f3f4f6;
+  background: #111827;
 }
 
 .user-row::before {
@@ -694,15 +1011,21 @@ a:hover {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #ccc;
+  background: #334155;
 }
 
 .user-row.online::before {
-  background: #10b981;
+  background: #22c55e;
 }
 
 .user-row.offline::before {
-  background: #d1d5db;
+  background: #475569;
+}
+
+.user-row.online {
+  border-color: rgba(34, 197, 94, 0.6);
+  background: rgba(34, 197, 94, 0.15);
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.35);
 }
 
 .chat-card {
@@ -723,10 +1046,12 @@ a:hover {
   min-height: 220px;
   max-height: 360px;
   overflow-y: auto;
-  border: 1px solid #e6e9ef;
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
-  background: #fbfdff;
+  background: var(--surface-2);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 58, 237, 0.6) rgba(15, 23, 42, 0.6);
 }
 
 .chat-form {
@@ -756,21 +1081,27 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(2, 6, 23, 0.7);
   z-index: 9999;
+  --origin-x: 12%;
+  --origin-y: 50%;
 }
 
 .chat-modal {
-  background: #fff;
+  background: var(--card);
   border-radius: 8px;
   width: 90%;
   max-width: 500px;
   max-height: 80vh;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   position: relative;
+  animation: chatPopFromSidebar 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.chat-modal-overlay.is-closing .chat-modal {
+  animation: chatPopToSidebar 0.4s cubic-bezier(0.4, 0, 0.6, 1) both;
 }
 
 .chat-modal .close-btn {
@@ -782,12 +1113,12 @@ a:hover {
   cursor: pointer;
   font-size: 1.2rem;
   padding: 4px 8px;
-  z-index: 10000;
+  z-index: 2;
 }
 
 .chat-modal .chat-header {
-  padding: 18px 18px 10px 18px;
-  border-bottom: 1px solid #e6e9ef;
+  padding: 36px 18px 10px 18px;
+  border-bottom: 1px solid var(--border);
 }
 
 .chat-modal .chat-with {
@@ -804,7 +1135,7 @@ a:hover {
 
 .chat-modal .chat-form {
   padding: 12px 18px 18px 18px;
-  border-top: 1px solid #e6e9ef;
+  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -834,21 +1165,26 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(2, 6, 23, 0.7);
   z-index: 9999;
 }
 
 .profile-modal {
-  background: #fff;
+  background: var(--card);
   border-radius: 10px;
   width: 92%;
   max-width: 920px;
   max-height: 85vh;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
   position: relative;
   overflow: hidden;
+  animation: profilePopUp 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.profile-modal-overlay.is-closing .profile-modal {
+  animation: profilePopDown 0.35s cubic-bezier(0.4, 0, 0.6, 1) both;
 }
 
 .profile-modal .close-btn {
@@ -882,8 +1218,8 @@ a:hover {
   height: 120px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid #e6e9ef;
-  background: #f3f4f6;
+  border: 2px solid var(--border);
+  background: var(--surface);
 }
 
 .profile-header-text {
@@ -913,8 +1249,8 @@ a:hover {
   gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid #e6e9ef;
-  background: #f8fafc;
+  border: 1px solid var(--border);
+  background: rgba(34, 211, 238, 0.12);
   font-size: 0.85rem;
 }
 
@@ -927,10 +1263,10 @@ a:hover {
   display: flex;
   flex-direction: column;
   padding: 8px 12px;
-  border: 1px solid #e6e9ef;
+  border: 1px solid var(--border);
   border-radius: 10px;
   min-width: 120px;
-  background: #fbfdff;
+  background: #0f172a;
 }
 
 .profile-stat .label {
@@ -962,16 +1298,18 @@ a:hover {
   max-height: 55vh;
   overflow-y: auto;
   padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 58, 237, 0.6) rgba(15, 23, 42, 0.6);
 }
 
 .profile-post-row {
   display: grid;
   grid-template-columns: 1fr 280px;
   gap: 12px;
-  border: 1px solid #e6e9ef;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px;
-  background: #fbfdff;
+  background: #0f172a;
 }
 
 .profile-post {
@@ -993,6 +1331,8 @@ a:hover {
 .profile-post-content {
   margin-top: 8px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .profile-post-reactions {
@@ -1012,12 +1352,44 @@ a:hover {
 }
 
 .profile-comments-list {
-  border: 1px solid #e6e9ef;
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
-  background: #fff;
+  background: var(--surface);
   overflow-y: auto;
   max-height: 220px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 58, 237, 0.6) rgba(15, 23, 42, 0.6);
+}
+
+.post-list::-webkit-scrollbar,
+.profile-posts-list::-webkit-scrollbar,
+.profile-comments-list::-webkit-scrollbar,
+.users-list::-webkit-scrollbar,
+.chat-messages::-webkit-scrollbar,
+.post-modal .content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.post-list::-webkit-scrollbar-track,
+.profile-posts-list::-webkit-scrollbar-track,
+.profile-comments-list::-webkit-scrollbar-track,
+.users-list::-webkit-scrollbar-track,
+.chat-messages::-webkit-scrollbar-track,
+.post-modal .content::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+  border-radius: 999px;
+}
+
+.post-list::-webkit-scrollbar-thumb,
+.profile-posts-list::-webkit-scrollbar-thumb,
+.profile-comments-list::-webkit-scrollbar-thumb,
+.users-list::-webkit-scrollbar-thumb,
+.chat-messages::-webkit-scrollbar-thumb,
+.post-modal .content::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(124, 58, 237, 0.8), rgba(56, 189, 248, 0.7));
+  border-radius: 999px;
+  box-shadow: 0 0 10px rgba(124, 58, 237, 0.35);
 }
 
 .profile-comment {
@@ -1066,14 +1438,14 @@ a:hover {
 }
 
 .chat-bubble.in {
-  background: #f3f4f6;
+  background: #1f2937;
   align-self: flex-start;
-  color: #111827;
+  color: #e5e7eb;
 }
 
 .chat-bubble.out {
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: linear-gradient(135deg, #22d3ee, #38bdf8);
+  color: #081018;
   align-self: flex-end;
 }
 

@@ -27,11 +27,18 @@ export function renderCreatePost(app) {
   const form = document.createElement("form");
   form.className = "create-post-form";
 
-  const category = document.createElement("input");
-  category.placeholder = "Category";
+  const category = document.createElement("select");
   category.required = true;
+  const allowedCategories = ["General", "Coding", "Reboot", "Uni"];
+  allowedCategories.forEach((c) => {
+    const opt = document.createElement("option");
+    opt.value = c;
+    opt.textContent = c;
+    category.appendChild(opt);
+  });
 
   const postTitle = document.createElement("input");
+  postTitle.type = "text";
   postTitle.placeholder = "Title";
   postTitle.required = true;
   postTitle.maxLength = 150;
@@ -92,8 +99,14 @@ export function renderCreatePost(app) {
       return;
     }
 
+    const catValue = category.value.trim();
+    if (!allowedCategories.includes(catValue)) {
+      alert("Invalid category");
+      return;
+    }
+
     const payload = {
-      category: category.value.trim(),
+      category: catValue,
       title: postTitle.value.trim(),
       content: content.value.trim(),
     };

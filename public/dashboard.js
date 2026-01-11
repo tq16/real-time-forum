@@ -60,12 +60,26 @@ export async function renderDashboard(app, navigate) {
     overlay.className = "create-post-modal";
 
     const container = document.createElement("div");
-    container.className = "create-post-card";
+    container.className = "create-post-shell";
     overlay.appendChild(container);
 
     function close() {
-      overlay.remove();
-      window.removeEventListener("keydown", onKey);
+      if (overlay.classList.contains("is-closing")) return;
+      overlay.classList.add("is-closing");
+      const card = overlay.querySelector(".create-post-card");
+      if (card) {
+        card.addEventListener(
+          "animationend",
+          () => {
+            overlay.remove();
+            window.removeEventListener("keydown", onKey);
+          },
+          { once: true }
+        );
+      } else {
+        overlay.remove();
+        window.removeEventListener("keydown", onKey);
+      }
     }
 
     function onKey(e) {
@@ -290,7 +304,7 @@ export async function renderDashboard(app, navigate) {
             usersStatus.textContent = `${u.nickname} is offline`;
             return;
           }
-          openChat(u, chatState, makeChatModal);
+          openChat(u, chatState, makeChatModal, btn);
         });
 
         usersList.appendChild(btn);
@@ -453,7 +467,6 @@ export async function renderDashboard(app, navigate) {
     ws = new WebSocket("ws://localhost:8080/ws");
 
     ws.onopen = () => {
-      postsStatus.textContent += " • WS connected ✅";
     };
 
     ws.onmessage = (e) => {
@@ -548,9 +561,7 @@ export async function renderDashboard(app, navigate) {
     };
 
     ws.onclose = () => {
-      postsStatus.textContent += " • WS closed ❌";
     };
   } catch {
-    postsStatus.textContent += " • WS failed ⚠️";
   }
 }

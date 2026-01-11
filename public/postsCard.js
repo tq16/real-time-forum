@@ -289,8 +289,22 @@ function makePostModal(p, postsList) {
   });
 
   function close() {
-    overlay.remove();
-    window.removeEventListener("keydown", onKey);
+    if (overlay.classList.contains("is-closing")) return;
+    overlay.classList.add("is-closing");
+    const dialog = overlay.querySelector(".post-modal");
+    if (dialog) {
+      dialog.addEventListener(
+        "animationend",
+        () => {
+          overlay.remove();
+          window.removeEventListener("keydown", onKey);
+        },
+        { once: true }
+      );
+    } else {
+      overlay.remove();
+      window.removeEventListener("keydown", onKey);
+    }
   }
   function onKey(e) {
     if (e.key === "Escape") close();

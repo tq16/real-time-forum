@@ -18,6 +18,7 @@ export function renderLogin(app, navigate) {
   const form = document.createElement("form");
 
   const userInput = document.createElement("input");
+  userInput.type = "text";
   userInput.placeholder = "Nickname or Email";
   userInput.required = true;
 

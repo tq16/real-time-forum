@@ -2,9 +2,14 @@ import { postChecker } from "./createPost.js";
 
 
 // ✅ Chat Modal Factory
-export function makeChatModal() {
+export function makeChatModal(originEl) {
   const overlay = document.createElement("div");
   overlay.className = "chat-modal-overlay";
+  if (originEl) {
+    const rect = originEl.getBoundingClientRect();
+    overlay.style.setProperty("--origin-x", `${rect.left + rect.width / 2}px`);
+    overlay.style.setProperty("--origin-y", `${rect.top + rect.height / 2}px`);
+  }
 
   const dialog = document.createElement("div");
   dialog.className = "chat-modal";
@@ -57,8 +62,22 @@ export function makeChatModal() {
   dialog.append(chatHeader, chatMessages, chatForm);
 
   function close() {
-    overlay.remove();
-    window.removeEventListener("keydown", onKey);
+    if (overlay.classList.contains("is-closing")) return;
+    overlay.classList.add("is-closing");
+    const dialog = overlay.querySelector(".chat-modal");
+    if (dialog) {
+      dialog.addEventListener(
+        "animationend",
+        () => {
+          overlay.remove();
+          window.removeEventListener("keydown", onKey);
+        },
+        { once: true }
+      );
+    } else {
+      overlay.remove();
+      window.removeEventListener("keydown", onKey);
+    }
   }
 
   function onKey(e) {
@@ -99,11 +118,11 @@ export function appendMessageToModal(m, modal, myUserId) {
 }
 
 // ✅ Open chat modal and load messages
-export async function openChat(u, state, makeChatModal) {
+export async function openChat(u, state, makeChatModal, originEl) {
   const { myUserId, activeChatUser, activeChatId } = state;
 
   // Create and open chat modal
-  const modal = makeChatModal();
+  const modal = makeChatModal(originEl);
   document.body.appendChild(modal.overlay);
 
   state.activeChatUser = u;
@@ -127,7 +146,7 @@ export async function openChat(u, state, makeChatModal) {
     }
 
     state.activeChatId = data.chatId;
-    modal.chatMeta.textContent = `Chat #${data.chatId}`;
+    modal.chatMeta.textContent = "";
     modal.chatStatus.textContent = "";
 
     // Step 2: Mark messages as read in backend
