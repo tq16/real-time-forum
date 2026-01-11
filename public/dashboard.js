@@ -299,12 +299,25 @@ export async function renderDashboard(app, navigate) {
         btn.textContent = u.nickname;
         btn.appendChild(dot);
 
-        btn.addEventListener("click", () => {
-          if (btn.classList.contains("offline")) {
-            usersStatus.textContent = `${u.nickname} is offline`;
-            return;
+        btn.addEventListener("click", async () => {
+          usersStatus.textContent = "Checking user status...";
+          try {
+            const res = await fetch("/api/users");
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+              usersStatus.textContent = data.message || "Could not check user status";
+              return;
+            }
+            const target = (data.users || []).find((x) => String(x.id) === String(u.id));
+            if (!target || !target.isOnline) {
+              usersStatus.textContent = `${u.nickname} is offline`;
+              return;
+            }
+            usersStatus.textContent = `Found ${data.users.length} users`;
+            openChat(u, chatState, makeChatModal, btn, true);
+          } catch {
+            usersStatus.textContent = "Could not check user status";
           }
-          openChat(u, chatState, makeChatModal, btn);
         });
 
         usersList.appendChild(btn);
@@ -330,6 +343,15 @@ export async function renderDashboard(app, navigate) {
     const dot = btn.querySelector(".dot");
     if (dot) {
       dot.style.display = u.hasUnread ? "inline-block" : "none";
+    }
+
+    if (
+      chatState.activeChatUser &&
+      String(chatState.activeChatUser.id) === String(u.id) &&
+      chatState.activeModal &&
+      typeof chatState.activeModal.setAvailability === "function"
+    ) {
+      chatState.activeModal.setAvailability(!!u.isOnline);
     }
   }
 
@@ -553,6 +575,15 @@ export async function renderDashboard(app, navigate) {
               btn.classList.remove("online");
               btn.classList.add("offline");
             }
+            btn.disabled = !msg.isOnline;
+          }
+          if (
+            chatState.activeChatUser &&
+            String(chatState.activeChatUser.id) === String(msg.userId) &&
+            chatState.activeModal &&
+            typeof chatState.activeModal.setAvailability === "function"
+          ) {
+            chatState.activeModal.setAvailability(!!msg.isOnline);
           }
         }
 

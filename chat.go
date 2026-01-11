@@ -32,6 +32,10 @@ func chatOpenHandler(db *sql.DB) http.HandlerFunc {
 			writeJSON(w, 400, APIResponse{OK: false, Message: "Invalid userId"})
 			return
 		}
+		if !hub.IsUserOnline(other) {
+			writeJSON(w, http.StatusConflict, APIResponse{OK: false, Message: "User is offline"})
+			return
+		}
 
 		chatID, err := GetOrCreateChat(db, me, other)
 		if err != nil {
@@ -77,6 +81,10 @@ func chatSendHandler(db *sql.DB) http.HandlerFunc {
 		}
 		if payload.ToUserID <= 0 || payload.Text == "" {
 			writeJSON(w, 400, APIResponse{OK: false, Message: "Missing fields"})
+			return
+		}
+		if !hub.IsUserOnline(payload.ToUserID) {
+			writeJSON(w, http.StatusConflict, APIResponse{OK: false, Message: "User is offline"})
 			return
 		}
 
