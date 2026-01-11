@@ -164,11 +164,7 @@ export async function showProfileModal() {
         contentText.className = "profile-post-content";
         contentText.textContent = p.content || "";
 
-        const reactions = document.createElement("div");
-        reactions.className = "profile-post-reactions";
-        reactions.textContent = `👍 ${p.likes || 0}  •  👎 ${p.dislikes || 0}`;
-
-        postCard.append(title, meta, contentText, reactions);
+        postCard.append(title, meta, contentText);
 
         const commentsCol = document.createElement("div");
         commentsCol.className = "profile-post-comments";

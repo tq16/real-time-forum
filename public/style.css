@@ -646,6 +646,18 @@ a:hover {
   font-size: 18px;
 }
 
+.close-btn,
+.create-post-card .back-btn {
+  color: #c4b5fd;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.close-btn:hover,
+.create-post-card .back-btn:hover {
+  color: #f472b6;
+  transform: scale(1.05);
+}
+
 .post-modal h2 {
   margin: 0 0 10px 0;
 }
@@ -1513,4 +1525,3 @@ a:hover {
   white-space: pre-wrap;
   margin-top: 12px;
 }
-
