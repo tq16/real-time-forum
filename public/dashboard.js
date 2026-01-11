@@ -364,6 +364,9 @@ export async function renderDashboard(app, navigate) {
 
     // ✅ ONLY HERE we load users
     await loadUsers();
+
+
+
   } catch {
     info.textContent = "Server error while loading user.";
     setTimeout(() => navigate("login"), 300);
@@ -472,6 +475,7 @@ export async function renderDashboard(app, navigate) {
     ws.onmessage = (e) => {
       try {
         const msg = JSON.parse(e.data);
+      
 
         // ---------------- POSTS ----------------
         if (msg.type === "new_post" && msg.post) {
@@ -553,7 +557,7 @@ export async function renderDashboard(app, navigate) {
         }
 
         if (msg.type === "users_list" && Array.isArray(msg.users)) {
-          msg.users.forEach(updateUserRow);
+            loadUsers();
         }
       } catch {
         // ignore non-json messages
