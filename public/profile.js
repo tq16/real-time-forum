@@ -164,11 +164,7 @@ export async function showProfileModal() {
         contentText.className = "profile-post-content";
         contentText.textContent = p.content || "";
 
-        const reactions = document.createElement("div");
-        reactions.className = "profile-post-reactions";
-        reactions.textContent = `👍 ${p.likes || 0}  •  👎 ${p.dislikes || 0}`;
-
-        postCard.append(title, meta, contentText, reactions);
+        postCard.append(title, meta, contentText);
 
         const commentsCol = document.createElement("div");
         commentsCol.className = "profile-post-comments";
@@ -191,15 +187,29 @@ export async function showProfileModal() {
             const item = document.createElement("div");
             item.className = "profile-comment";
 
+            const userRow = document.createElement("div");
+            userRow.className = "comment-user";
+
+            const cAvatar = document.createElement("img");
+            cAvatar.className = "comment-avatar";
+            cAvatar.alt = "Comment user avatar";
+            cAvatar.src = getGenderAssets(c.gender ?? c.Gender).img;
+
+            const cName = document.createElement("div");
+            cName.className = "comment-user-name";
+            cName.textContent = c.nickname || "Unknown";
+
+            const cMeta = document.createElement("div");
+            cMeta.className = "comment-user-meta";
+            cMeta.textContent = c.createdAt || "";
+
+            userRow.append(cAvatar, cName, cMeta);
+
             const text = document.createElement("div");
             text.className = "profile-comment-text";
             text.textContent = c.text || "";
 
-            const meta = document.createElement("div");
-            meta.className = "profile-comment-meta";
-            meta.textContent = `${c.nickname || "Unknown"} • ${c.createdAt || ""}`;
-
-            item.append(text, meta);
+            item.append(userRow, text);
             commentsList.appendChild(item);
           });
         }

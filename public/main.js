@@ -70,12 +70,21 @@ async function start() {
     const res = await fetch("/api/me", { credentials: "include" });
   
     // not logged in → force login for protected pages
-    if (
-      !res.ok &&
-      path !== "login" &&
-      path !== "register"
-    ) {
-      navigate("login", null, false);
+    if (!res.ok && path !== "login" && path !== "register") {
+      const hasToken = !!localStorage.getItem("session_token");
+      if (hasToken) {
+        navigate(
+          "error",
+          {
+            code: 409,
+            title: "Session ended",
+            message: "You logged in on another browser. Please login again.",
+          },
+          false
+        );
+      } else {
+        navigate("login", null, false);
+      }
       return;
     }
 

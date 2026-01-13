@@ -1,11 +1,18 @@
 export function renderError(app, navigate, { code = 500, title, message } = {}) {
   app.innerHTML = "";
 
+  if (code === 401 || code === 409) {
+    localStorage.removeItem("session_token");
+    title = "Session ended";
+    message = "You logged in on another browser. Please login again.";
+  }
+
   const card = document.createElement("div");
   card.className = "card auth-card error-card";
 
   const art = document.createElement("div");
   art.className = "error-illustration";
+  art.dataset.code = String(code);
   art.setAttribute("aria-hidden", "true");
 
   const codePill = document.createElement("div");

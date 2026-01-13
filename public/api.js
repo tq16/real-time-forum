@@ -1,6 +1,7 @@
 export async function apiFetch(navigate, url, options = {}) {
   // ✅ always send cookies (session_token) for same-origin requests
   options.credentials = options.credentials ?? "include";
+  const requestToken = localStorage.getItem("session_token");
   
   
   try {
@@ -13,7 +14,16 @@ export async function apiFetch(navigate, url, options = {}) {
       const msg = data?.message || `Request failed (${res.status})`;
 
       if (res.status === 401) {
-        navigate("error", { code: 401, title: "401 - Not logged in", message: msg });
+        const currentToken = localStorage.getItem("session_token");
+        if (requestToken && currentToken && requestToken !== currentToken) {
+          return null; // stale response from a previous session
+        }
+        localStorage.removeItem("session_token");
+        navigate("error", {
+          code: 409,
+          title: "Session ended",
+          message: "You logged in on another browser. Please login again.",
+        });
         return null;
       }
       if (res.status === 405) {

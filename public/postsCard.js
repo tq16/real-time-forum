@@ -391,6 +391,8 @@ function makePostModal(p, postsList) {
         const data = await res.json();
         likeDisplay.querySelector(".count").textContent = data.likes ?? 0;
         dislikeDisplay.querySelector(".count").textContent = data.dislikes ?? 0;
+        likeDisplay.classList.toggle("active", !!data.youLiked);
+        dislikeDisplay.classList.toggle("active", !!data.youDisliked);
         const node = postsList.querySelector(`[data-post-id="${p.id}"]`);
         if (node) {
           const lb = node.querySelector(".reaction-btn:nth-of-type(1) .count");
@@ -419,6 +421,8 @@ function makePostModal(p, postsList) {
         const data = await res.json();
         dislikeDisplay.querySelector(".count").textContent = data.dislikes ?? 0;
         likeDisplay.querySelector(".count").textContent = data.likes ?? 0;
+        dislikeDisplay.classList.toggle("active", !!data.youDisliked);
+        likeDisplay.classList.toggle("active", !!data.youLiked);
         const node = postsList.querySelector(`[data-post-id="${p.id}"]`);
         if (node) {
           const lb = node.querySelector(".reaction-btn:nth-of-type(1) .count");

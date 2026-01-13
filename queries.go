@@ -135,17 +135,11 @@ func GetUserIDAndHashByUsername(db *sql.DB, username string) (userID int, hash s
 }
 
 func UpsertSession(db *sql.DB, userID int, token string) error {
-	// try update first
-	var exist int
-	err := db.QueryRow(`SELECT user_id FROM sessions WHERE user_id = ?`, userID).Scan(&exist)
-	if err == nil && exist > 0 {
-		_, err = db.Exec(`UPDATE sessions SET token = ? WHERE user_id = ?`, token, userID)
+	// Single active session per user: invalidate older sessions.
+	if _, err := db.Exec(`DELETE FROM sessions WHERE user_id = ?`, userID); err != nil {
 		return err
 	}
-	if err != nil && err != sql.ErrNoRows {
-		return err
-	}
-	_, err = db.Exec(`INSERT INTO sessions (token, user_id) VALUES (?, ?)`, token, userID)
+	_, err := db.Exec(`INSERT INTO sessions (token, user_id) VALUES (?, ?)`, token, userID)
 	return err
 }
 

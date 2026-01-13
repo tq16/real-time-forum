@@ -118,32 +118,51 @@ export function appendMessageToModal(m, modal, myUserId) {
 }
 
 // ✅ Open chat modal and load messages
-export async function openChat(u, state, makeChatModal, originEl) {
+export async function openChat(u, state, makeChatModal, originEl, isOnline) {
   const { myUserId, activeChatUser, activeChatId } = state;
-
-  // Create and open chat modal
-  const modal = makeChatModal(originEl);
-  document.body.appendChild(modal.overlay);
-
-  state.activeChatUser = u;
-  modal.chatWith.textContent = `Chat with ${u.nickname}`;
-  modal.chatStatus.textContent = "Loading chat...";
-  modal.chatMessages.innerHTML = "";
-  state.activeChatId = null;
-
-  // Step 1: Remove unread dot immediately
-  const btn = document.querySelector(`[data-user-id="${u.id}"]`);
-  const dot = btn?.querySelector(".dot");
-  if (dot) dot.style.display = "none";
 
   try {
     const res = await fetch(`/api/chat?userId=${encodeURIComponent(u.id)}`);
     const data = await res.json();
 
     if (!res.ok || !data.ok) {
-      modal.chatStatus.textContent = data.message || "Could not open chat";
+      if (data.message) {
+        alert(data.message);
+      }
       return;
     }
+
+    // Create and open chat modal after server confirms availability
+    const modal = makeChatModal(originEl);
+    document.body.appendChild(modal.overlay);
+
+    state.activeChatUser = u;
+    state.activeModal = modal;
+    state.isActiveUserOnline = isOnline !== false;
+    modal.chatWith.textContent = `Chat with ${u.nickname}`;
+    modal.chatStatus.textContent = "";
+    modal.chatMessages.innerHTML = "";
+    state.activeChatId = null;
+
+    // Step 1: Remove unread dot immediately
+    const btn = document.querySelector(`[data-user-id="${u.id}"]`);
+    const dot = btn?.querySelector(".dot");
+    if (dot) dot.style.display = "none";
+
+    function setChatAvailability(online) {
+      state.isActiveUserOnline = online;
+      modal.chatInput.disabled = !online;
+      modal.chatSend.disabled = !online;
+      if (!online) {
+        modal.chatStatus.textContent = "User is offline";
+        modal.chatStatus.dataset.offline = "1";
+      } else if (modal.chatStatus.dataset.offline === "1") {
+        modal.chatStatus.textContent = "";
+        delete modal.chatStatus.dataset.offline;
+      }
+    }
+
+    modal.setAvailability = setChatAvailability;
 
     state.activeChatId = data.chatId;
     modal.chatMeta.textContent = "";
@@ -162,6 +181,8 @@ export async function openChat(u, state, makeChatModal, originEl) {
     );
     modal.chatMessages.scrollTop = modal.chatMessages.scrollHeight;
 
+    setChatAvailability(state.isActiveUserOnline);
+
     // Update chat form to use modal's input/send
     const handleSubmit = async (e) => {
       e.preventDefault();
@@ -170,6 +191,10 @@ export async function openChat(u, state, makeChatModal, originEl) {
       if (!text) return;
       if (!postChecker(text)) {
         modal.chatStatus.textContent = "Invalid message content";
+        return;
+      }
+      if (!state.isActiveUserOnline) {
+        modal.chatStatus.textContent = "User is offline";
         return;
       }
 

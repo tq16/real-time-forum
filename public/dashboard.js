@@ -265,48 +265,48 @@ export async function renderDashboard(app, navigate) {
 
   app.appendChild(layout);
 
-async function loadUsers() {
-  usersStatus.textContent = "Loading users...";
-  usersList.innerHTML = "";
-  const data = await apiFetch(navigate, "/api/users");
-  if (!data) return; // ✅ apiFetch already navigated to the error page
+  async function loadUsers() {
+    usersStatus.textContent = "Loading users...";
+    usersList.innerHTML = "";
+    const data = await apiFetch(navigate, "/api/users");
+    if (!data) return; // ✅ apiFetch already navigated to the error page
 
-  if (!data.ok) {
-    usersStatus.textContent = data.message || "Could not load users";
-    return;
-  }
+    if (!data.ok) {
+      usersStatus.textContent = data.message || "Could not load users";
+      return;
+    }
 
-  usersStatus.textContent = `Found ${data.users.length} users`;
+    usersStatus.textContent = `Found ${data.users.length} users`;
 
-  data.users.forEach((u) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "user-row";
-    btn.dataset.userId = u.id;
+    data.users.forEach((u) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "user-row";
+      btn.dataset.userId = u.id;
 
-    if (u.isOnline) btn.classList.add("online");
-    else btn.classList.add("offline");
+      if (u.isOnline) btn.classList.add("online");
+      else btn.classList.add("offline");
 
-    btn.disabled = !u.isOnline;
+      btn.disabled = !u.isOnline;
 
-    const dot = document.createElement("span");
-    dot.className = "dot";
-    if (!u.hasUnread) dot.style.display = "none";
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      if (!u.hasUnread) dot.style.display = "none";
 
-    btn.textContent = u.nickname;
-    btn.appendChild(dot);
+      btn.textContent = u.nickname;
+      btn.appendChild(dot);
 
-    btn.addEventListener("click", () => {
-      if (btn.classList.contains("offline")) {
-        usersStatus.textContent = `${u.nickname} is offline`;
-        return;
-      }
-      openChat(u, chatState, makeChatModal, btn);
+      btn.addEventListener("click", () => {
+        if (btn.classList.contains("offline")) {
+          usersStatus.textContent = `${u.nickname} is offline`;
+          return;
+        }
+        openChat(u, chatState, makeChatModal, btn);
+      });
+
+      usersList.appendChild(btn);
     });
-
-    usersList.appendChild(btn);
-  });
-}
+  }
 
   function updateUserRow(u) {
     const btn = document.querySelector(`[data-user-id="${u.id}"]`);
@@ -324,6 +324,15 @@ async function loadUsers() {
     const dot = btn.querySelector(".dot");
     if (dot) {
       dot.style.display = u.hasUnread ? "inline-block" : "none";
+    }
+
+    if (
+      chatState.activeChatUser &&
+      String(chatState.activeChatUser.id) === String(u.id) &&
+      chatState.activeModal &&
+      typeof chatState.activeModal.setAvailability === "function"
+    ) {
+      chatState.activeModal.setAvailability(!!u.isOnline);
     }
   }
 
@@ -552,6 +561,15 @@ async function loadUsers() {
               btn.classList.remove("online");
               btn.classList.add("offline");
             }
+            btn.disabled = !msg.isOnline;
+          }
+          if (
+            chatState.activeChatUser &&
+            String(chatState.activeChatUser.id) === String(msg.userId) &&
+            chatState.activeModal &&
+            typeof chatState.activeModal.setAvailability === "function"
+          ) {
+            chatState.activeModal.setAvailability(!!msg.isOnline);
           }
         }
 
