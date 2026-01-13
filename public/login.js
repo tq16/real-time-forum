@@ -58,21 +58,43 @@ export function renderLogin(app, navigate) {
     }
 
     try {
-      const res = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: userInput.value.trim(),
-          password: passInput.value,
-        }),
+  const res = await fetch("/api/login", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  credentials: "include",
+  body: JSON.stringify({
+    username: userInput.value.trim(),
+    password: passInput.value,
+  }),
       });
+      
 
       const data = await res.json();
       console.log(data);
 
       if (!res.ok) {
+        if (res.status === 405) {
+          navigate("error", {
+            code: 405,
+            title: "405 - Method not allowed",
+            message: data?.message || "Method not allowed.",
+          });
+          return;
+        }
+        if (res.status >= 500) {
+          navigate("error", {
+            code: 500,
+            title: "500 - Server error",
+            message: data?.message || "Server error. Try again.",
+          });
+          return;
+        }
         result.textContent = data.message;
         return;
+      }
+
+      if (data?.token) {
+        localStorage.setItem("session_token", data.token);
       }
 
       // Login success → check who is logged in

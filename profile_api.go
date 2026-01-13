@@ -7,13 +7,7 @@ import (
 
 func profileHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie("session_token")
-		if err != nil || c.Value == "" {
-			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
-			return
-		}
-
-		userID, err := GetUserIDBySessionToken(db, c.Value)
+		userID, _, err := requireUserID(db, r)
 		if err != nil || userID <= 0 {
 			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
 			return

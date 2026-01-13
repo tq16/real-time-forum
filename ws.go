@@ -14,13 +14,8 @@ var upgrader = websocket.Upgrader{
 // wsHandler handles WebSocket connections
 func wsHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// ✅ Authenticate user via session cookie
-		c, err := r.Cookie("session_token")
-		if err != nil || c.Value == "" {
-			http.Error(w, "not logged in", http.StatusUnauthorized)
-			return
-		}
-		userID, err := GetUserIDBySessionToken(db, c.Value)
+		// ✅ Authenticate user via session token (header/query/cookie)
+		userID, _, err := requireUserID(db, r)
 		if err != nil || userID <= 0 {
 			http.Error(w, "not logged in", http.StatusUnauthorized)
 			return

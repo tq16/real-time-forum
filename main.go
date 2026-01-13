@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,9 +41,33 @@ type LoginRequest struct {
 // the function make the go response as a JSON to send it
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func isAllowedOrigin(origin string) bool {
+	return strings.HasPrefix(origin, "http://localhost:") ||
+		strings.HasPrefix(origin, "http://127.0.0.1:")
+}
+
+func corsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if origin != "" && isAllowedOrigin(origin) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			w.Header().Set("Vary", "Origin")
+		}
+
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
 
 // func healthHandler(w http.ResponseWriter, r *http.Request) {
@@ -161,7 +186,7 @@ func loginHandlerDB(db *sql.DB) http.HandlerFunc {
 		if err := UpsertSession(db, userID, token); err != nil {
 			writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not create session"})
 			return
-		}
+		} 
 
 		// Set cookie
 		http.SetCookie(w, &http.Cookie{
@@ -173,7 +198,11 @@ func loginHandlerDB(db *sql.DB) http.HandlerFunc {
 			Expires:  time.Now().Add(24 * time.Hour),
 		})
 
-		writeJSON(w, http.StatusOK, APIResponse{OK: true, Message: "Login success 🎉"})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"message": "Login success 🎉",
+			"token":   token,
+		})
 
 		// push updated users list to all connected websocket clients (so presence/order updates)
 		for _, uid := range hub.GetOnlineUsers() {
@@ -186,19 +215,13 @@ func loginHandlerDB(db *sql.DB) http.HandlerFunc {
 
 func meHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie("session_token")
-		if err != nil || c.Value == "" {
-			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
-			return
-		}
-
-		userID, err := GetUserIDBySessionToken(db, c.Value)
+		userID, token, err := requireUserID(db, r)
 		if err != nil {
 			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
 			return
 		}
 
-		nickname, err := GetNicknameBySessionToken(db, c.Value)
+		nickname, err := GetNicknameBySessionToken(db, token)
 		if err != nil {
 			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
 			return
@@ -215,12 +238,12 @@ func meHandler(db *sql.DB) http.HandlerFunc {
 func logoutHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
-		c, err := r.Cookie("session_token")
-		log.Println(c.Value)
-		if err == nil && c.Value != "" {
-			userID, _ := GetUserIDBySessionToken(db, c.Value)
+		token := getSessionToken(r)
+		log.Println(token)
+		if token != "" {
+			userID, _ := GetUserIDBySessionToken(db, token)
 
-			_ = DeleteSessionByToken(db, c.Value)
+			_ = DeleteSessionByToken(db, token)
 
 			if userID > 0 {
 				hub.CloseUser(userID)
@@ -268,6 +291,7 @@ func main() {
 	mux.HandleFunc("/api/chat/send", chatSendHandler(db))
 	mux.HandleFunc("/api/chat/read", chatReadHandler(db))
 
+
 	mux.HandleFunc("/api/posts", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
 			getPostsHandler(db)(w, r)
@@ -284,10 +308,12 @@ func main() {
 
 	mux.HandleFunc("/ws", wsHandler(db)) // send the connection to the upgrader
 
-	// serve frontend
-	fileServer := http.FileServer(http.Dir("./public"))
-	mux.Handle("/", fileServer)
+	// ✅ fallback: API 404 as JSON, frontend served normally
+	mux.HandleFunc("/", notFoundHandler("./public"))
 
 	fmt.Println("Server running on http://localhost:8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+
+	// ✅ start server with recovery middleware (500 protection)
+	log.Fatal(http.ListenAndServe(":8080", corsMiddleware(recoverMiddleware(mux))))
+
 }

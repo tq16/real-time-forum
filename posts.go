@@ -14,12 +14,13 @@ type CreatePostRequest struct {
 	Content  string `json:"content"`
 }
 
+
 func getPostsHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// determine user (optional) to include youLiked/youDisliked
 		userID := 0
-		if c, err := r.Cookie("session_token"); err == nil && c.Value != "" {
-			if uid, err := GetUserIDBySessionToken(db, c.Value); err == nil {
+		if token := getSessionToken(r); token != "" {
+			if uid, err := GetUserIDBySessionToken(db, token); err == nil {
 				userID = uid
 			}
 		}
@@ -50,12 +51,7 @@ func createPostHandler(db *sql.DB) http.HandlerFunc {
 		}
 
 		// must be logged in
-		c, err := r.Cookie("session_token")
-		if err != nil || c.Value == "" {
-			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
-			return
-		}
-		userID, err := GetUserIDBySessionToken(db, c.Value)
+		userID, _, err := requireUserID(db, r)
 		if err != nil {
 			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
 			return
@@ -139,12 +135,7 @@ func postActionHandler(db *sql.DB) http.HandlerFunc {
 			// POST -> create comment (requires auth)
 			if r.Method == http.MethodPost {
 				// must be logged in
-				c, err := r.Cookie("session_token")
-				if err != nil || c.Value == "" {
-					writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
-					return
-				}
-				userID, err := GetUserIDBySessionToken(db, c.Value)
+				userID, _, err := requireUserID(db, r)
 				if err != nil {
 					writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
 					return
@@ -182,12 +173,7 @@ func postActionHandler(db *sql.DB) http.HandlerFunc {
 		}
 
 		// must be logged in
-		c, err := r.Cookie("session_token")
-		if err != nil || c.Value == "" {
-			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
-			return
-		}
-		userID, err := GetUserIDBySessionToken(db, c.Value)
+		userID, _, err := requireUserID(db, r)
 		if err != nil {
 			writeJSON(w, http.StatusUnauthorized, APIResponse{OK: false, Message: "Not logged in"})
 			return

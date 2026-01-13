@@ -881,6 +881,75 @@ a:hover {
   flex-direction: column;
   gap: 10px;
 }
+.error-page {
+  background: radial-gradient(600px circle at 30% 20%, rgba(124, 58, 237, 0.18) 0, transparent 55%),
+    radial-gradient(500px circle at 80% 80%, rgba(56, 189, 248, 0.14) 0, transparent 50%);
+}
+.error-card {
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  box-shadow: var(--shadow-md), 0 0 18px rgba(248, 113, 113, 0.25);
+}
+.error-page-404 .error-card {
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: var(--shadow-md), 0 0 20px rgba(56, 189, 248, 0.3);
+}
+.error-page-500 .error-card {
+  border-color: rgba(251, 146, 60, 0.5);
+  box-shadow: var(--shadow-md), 0 0 20px rgba(251, 146, 60, 0.35);
+}
+.error-page-500 .error-illustration {
+  background:
+    radial-gradient(90px circle at 25% 45%, rgba(251, 146, 60, 0.35), transparent 60%),
+    radial-gradient(120px circle at 75% 35%, rgba(244, 63, 94, 0.35), transparent 60%),
+    linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(2, 6, 23, 0.9));
+}
+.error-page-500 .error-illustration::after {
+  content: "500";
+}
+.error-illustration {
+  width: 100%;
+  height: 150px;
+  border-radius: 16px;
+  background:
+    radial-gradient(80px circle at 20% 40%, rgba(56, 189, 248, 0.35), transparent 60%),
+    radial-gradient(110px circle at 75% 35%, rgba(124, 58, 237, 0.35), transparent 60%),
+    linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(2, 6, 23, 0.9));
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow: inset 0 0 30px rgba(2, 6, 23, 0.6), var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+.error-illustration::after {
+  content: "404";
+  position: absolute;
+  right: 18px;
+  bottom: 12px;
+  font-size: 2.4rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: rgba(226, 232, 240, 0.5);
+}
+.error-code {
+  align-self: flex-start;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(248, 113, 113, 0.18);
+  color: #fecdd3;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.error-title {
+  margin: 0;
+  font-size: 1.6rem;
+}
+.error-message {
+  line-height: 1.6;
+}
+.error-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
 
 /* Dashboard layout */
 .topbar {

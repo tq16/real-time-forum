@@ -165,11 +165,22 @@ export function renderRegister(app, navigate) {
         });
 
         const data = await res.json();
-        result.textContent = data.message;
 
-        if (res.ok) {
-          setTimeout(() => navigate("login"), 800);
+        if (!res.ok) {
+          if (res.status === 405) {
+            navigate("error", {
+              code: 405,
+              title: "405 - Method not allowed",
+              message: data?.message || "Method not allowed.",
+            });
+            return;
+          }
+          result.textContent = data.message;
+          return;
         }
+
+        result.textContent = data.message;
+        setTimeout(() => navigate("login"), 800);
       } catch (err) {
         result.textContent = "Server error. Is Go running?";
       }

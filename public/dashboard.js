@@ -1,7 +1,9 @@
+import { apiFetch } from "./api.js";
 import { renderCreatePost } from "./createPost.js";
 import { PostCard } from "./postsCard.js";
 import { makeChatModal, appendMessageToModal, openChat } from "./chat.js";
 import { showProfileModal } from "./profile.js";
+
 
 export async function renderDashboard(app, navigate) {
   app.innerHTML = "";
@@ -143,10 +145,11 @@ export async function renderDashboard(app, navigate) {
 
     // Switch UI instantly
     navigate("login");
+    localStorage.removeItem("session_token");
 
     // Then call backend logout
     try {
-      await fetch("/api/logout", { method: "POST" });
+      await fetch("/api/logout", { method: "POST", credentials: "include" });
     } catch (err) {
       console.error("Logout failed:", err);
     }
@@ -262,57 +265,48 @@ export async function renderDashboard(app, navigate) {
 
   app.appendChild(layout);
 
-  async function loadUsers() {
-    usersStatus.textContent = "Loading users...";
-    usersList.innerHTML = "";
+async function loadUsers() {
+  usersStatus.textContent = "Loading users...";
+  usersList.innerHTML = "";
+  const data = await apiFetch(navigate, "/api/users");
+  if (!data) return; // ✅ apiFetch already navigated to the error page
 
-    try {
-      const res = await fetch("/api/users");
-      const data = await res.json();
+  if (!data.ok) {
+    usersStatus.textContent = data.message || "Could not load users";
+    return;
+  }
 
-      if (!res.ok || !data.ok) {
-        usersStatus.textContent = data.message || "Could not load users";
+  usersStatus.textContent = `Found ${data.users.length} users`;
+
+  data.users.forEach((u) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "user-row";
+    btn.dataset.userId = u.id;
+
+    if (u.isOnline) btn.classList.add("online");
+    else btn.classList.add("offline");
+
+    btn.disabled = !u.isOnline;
+
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    if (!u.hasUnread) dot.style.display = "none";
+
+    btn.textContent = u.nickname;
+    btn.appendChild(dot);
+
+    btn.addEventListener("click", () => {
+      if (btn.classList.contains("offline")) {
+        usersStatus.textContent = `${u.nickname} is offline`;
         return;
       }
+      openChat(u, chatState, makeChatModal, btn);
+    });
 
-      usersStatus.textContent = `Found ${data.users.length} users`;
-
-      data.users.forEach((u) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "user-row";
-        btn.dataset.userId = u.id;
-
-        // add online/offline status class
-        if (u.isOnline) {
-          btn.classList.add("online");
-        } else {
-          btn.classList.add("offline");
-        }
-        btn.disabled = !u.isOnline;
-
-        // add unread dot
-        const dot = document.createElement("span");
-        dot.className = "dot";
-        if (!u.hasUnread) dot.style.display = "none";
-
-        btn.textContent = u.nickname;
-        btn.appendChild(dot);
-
-        btn.addEventListener("click", () => {
-          if (btn.classList.contains("offline")) {
-            usersStatus.textContent = `${u.nickname} is offline`;
-            return;
-          }
-          openChat(u, chatState, makeChatModal, btn);
-        });
-
-        usersList.appendChild(btn);
-      });
-    } catch {
-      usersStatus.textContent = "Server error while loading users";
-    }
-  }
+    usersList.appendChild(btn);
+  });
+}
 
   function updateUserRow(u) {
     const btn = document.querySelector(`[data-user-id="${u.id}"]`);
@@ -338,7 +332,7 @@ export async function renderDashboard(app, navigate) {
   // ✅ Now do /api/me (after handler is attached)
   // ✅ Now do /api/me
   try {
-    const res = await fetch("/api/me");
+    const res = await fetch("/api/me", { credentials: "include" });
     const data = await res.json();
 
     if (!res.ok) {
@@ -467,7 +461,12 @@ export async function renderDashboard(app, navigate) {
   // Your Go already calls hub.Broadcast({ type:"new_post", post:{...} })
   // So here we فقط نستقبل الرسالة ونضيفها للـ DOM
   try {
-    ws = new WebSocket("ws://localhost:8080/ws");
+    const wsProtocol = window.location.protocol === "https:" ? "wss" : "ws";
+    const wsToken = localStorage.getItem("session_token");
+    const wsUrl = `${wsProtocol}://${window.location.host}/ws${
+      wsToken ? `?token=${encodeURIComponent(wsToken)}` : ""
+    }`;
+    ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
     };
