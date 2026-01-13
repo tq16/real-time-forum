@@ -500,9 +500,9 @@ export async function renderDashboard(app, navigate) {
             String(m.chatId) === String(chatState.activeChatId)
           ) {
             const msgRow = document.createElement("div");
-            msgRow.className = "chat-row";
-            const bubble = document.createElement("div");
             const isMine = String(m.senderId) === String(chatState.myUserId);
+            msgRow.className = "chat-row " + (isMine ? "out" : "in");
+            const bubble = document.createElement("div");
             bubble.className = "chat-bubble " + (isMine ? "out" : "in");
             bubble.textContent = m.text;
             msgRow.appendChild(bubble);

@@ -1789,6 +1789,12 @@ a:hover {
   display: flex;
   margin-bottom: 8px;
 }
+.chat-row.out {
+  justify-content: flex-end;
+}
+.chat-row.in {
+  justify-content: flex-start;
+}
 
 .chat-bubble {
   max-width: 70%;

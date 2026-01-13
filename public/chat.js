@@ -105,10 +105,10 @@ export function makeChatModal(originEl) {
 // ✅ Append message to modal
 export function appendMessageToModal(m, modal, myUserId) {
   const row = document.createElement("div");
-  row.className = "chat-row";
+  const isMine = String(m.senderId) === String(myUserId);
+  row.className = "chat-row " + (isMine ? "out" : "in");
 
   const bubble = document.createElement("div");
-  const isMine = String(m.senderId) === String(myUserId);
   bubble.className = "chat-bubble " + (isMine ? "out" : "in");
   bubble.textContent = m.text;
 
