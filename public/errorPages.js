@@ -4,7 +4,7 @@ export function renderError(app, navigate, { code = 500, title, message } = {}) 
   if (code === 401 || code === 409) {
     localStorage.removeItem("session_token");
     title = "Session ended";
-    message = "You logged in on another browser. Please login again.";
+    message = "Please log in again.";
   }
 
   const card = document.createElement("div");
@@ -31,7 +31,13 @@ export function renderError(app, navigate, { code = 500, title, message } = {}) 
   btn.className = "btn";
   btn.type = "button";
   btn.textContent = "Go to Login";
-  btn.addEventListener("click", () => navigate("login"));
+  btn.addEventListener("click", () => {
+    if (code === 401 || code === 409) {
+      window.location.href = "/login";
+      return;
+    }
+    navigate("login");
+  });
 
   const actions = document.createElement("div");
   actions.className = "error-actions";

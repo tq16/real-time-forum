@@ -5,6 +5,31 @@ import { renderProfile } from "./profile.js";
 import { renderError, renderNotFound } from "./errorPages.js";
 
 const app = document.getElementById("app");
+let handlingUnauthorized = false;
+let suppressUnauthorizedUntil = 0;
+
+function handleUnauthorized() {
+  if (handlingUnauthorized) return;
+  if (Date.now() < suppressUnauthorizedUntil) return;
+  handlingUnauthorized = true;
+  localStorage.removeItem("session_token");
+  // Best-effort: clear cookie so next login doesn't mismatch.
+  try {
+    fetch("/api/logout", { method: "POST", credentials: "include" });
+  } catch {}
+  try {
+    window.dispatchEvent(new CustomEvent("session:ended"));
+  } catch {}
+  navigate(
+    "error",
+    {
+      code: 409,
+      title: "Session ended",
+      message: "Please log in again.",
+    },
+    false
+  );
+}
 
 const originalFetch = window.fetch.bind(window);
 window.fetch = (input, init = {}) => {
@@ -13,12 +38,12 @@ window.fetch = (input, init = {}) => {
     url.startsWith("/api/") || url.startsWith(window.location.origin + "/api/");
   if (!isApi) return originalFetch(input, init);
 
-  const token = localStorage.getItem("session_token");
+  const requestToken = localStorage.getItem("session_token");
   const headers = new Headers(
     init.headers || (input instanceof Request ? input.headers : undefined)
   );
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
+  if (requestToken && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${requestToken}`);
   }
   if (init.credentials == null) {
     init.credentials = "include";
@@ -26,9 +51,29 @@ window.fetch = (input, init = {}) => {
 
   if (input instanceof Request) {
     const request = new Request(input, { ...init, headers });
-    return originalFetch(request);
+    return originalFetch(request).then((res) => {
+      if (!isApi || res.status !== 401) return res;
+      if (Date.now() < suppressUnauthorizedUntil) return res;
+      const currentToken = localStorage.getItem("session_token");
+      if (!currentToken) return res;
+      if (requestToken !== currentToken) return res;
+      if (!url.includes("/api/login") && !url.includes("/api/register")) {
+        handleUnauthorized();
+      }
+      return res;
+    });
   }
-  return originalFetch(input, { ...init, headers });
+  return originalFetch(input, { ...init, headers }).then((res) => {
+    if (!isApi || res.status !== 401) return res;
+    if (Date.now() < suppressUnauthorizedUntil) return res;
+    const currentToken = localStorage.getItem("session_token");
+    if (!currentToken) return res;
+    if (requestToken !== currentToken) return res;
+    if (!url.includes("/api/login") && !url.includes("/api/register")) {
+      handleUnauthorized();
+    }
+    return res;
+  });
 };
 
 /**
@@ -39,6 +84,11 @@ window.fetch = (input, init = {}) => {
  */
 export function navigate(page, state = null, push = true) {
   app.innerHTML = "";
+
+  if (page === "login" || page === "register") {
+    handlingUnauthorized = false;
+    suppressUnauthorizedUntil = 0;
+  }
 
   // update URL + history
   if (push) {
@@ -106,5 +156,19 @@ window.addEventListener("popstate", (e) => {
 
   navigate(page, e.state?.state || null, false);
 });
+
+window.addEventListener("session:login", () => {
+  handlingUnauthorized = false;
+  suppressUnauthorizedUntil = Date.now() + 2000;
+});
+
+setInterval(() => {
+  if (handlingUnauthorized) return;
+  const path = window.location.pathname.replace("/", "") || "login";
+  if (path === "login" || path === "register" || path === "error" || path === "404") {
+    return;
+  }
+  fetch("/api/me", { credentials: "include" });
+}, 5000);
 
 start();

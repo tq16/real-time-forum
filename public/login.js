@@ -58,14 +58,19 @@ export function renderLogin(app, navigate) {
     }
 
     try {
-  const res = await fetch("/api/login", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  credentials: "include",
-  body: JSON.stringify({
-    username: userInput.value.trim(),
-    password: passInput.value,
-  }),
+      // Clear any stale cookie before login to avoid header/cookie mismatch.
+      try {
+        await fetch("/api/logout", { method: "POST", credentials: "include" });
+      } catch {}
+
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          username: userInput.value.trim(),
+          password: passInput.value,
+        }),
       });
       
 
@@ -95,6 +100,9 @@ export function renderLogin(app, navigate) {
 
       if (data?.token) {
         localStorage.setItem("session_token", data.token);
+        try {
+          window.dispatchEvent(new CustomEvent("session:login"));
+        } catch {}
       }
 
       // Login success → check who is logged in

@@ -108,14 +108,19 @@ export async function renderDashboard(app, navigate) {
     function onNavigateDashboard() {
       close();
     }
+    function onSessionEnded() {
+      close();
+    }
     window.addEventListener("post:created", onPostCreated);
     window.addEventListener("navigate:dashboard", onNavigateDashboard);
+    window.addEventListener("session:ended", onSessionEnded);
 
     // ensure we clean up listeners when modal closed
     const origClose = close;
     close = () => {
       window.removeEventListener("post:created", onPostCreated);
       window.removeEventListener("navigate:dashboard", onNavigateDashboard);
+      window.removeEventListener("session:ended", onSessionEnded);
       origClose();
     };
 
