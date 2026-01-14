@@ -270,7 +270,10 @@ export async function renderDashboard(app, navigate) {
 
   app.appendChild(layout);
 
+  let usersRequestId = 0;
+
   async function loadUsers() {
+    const requestId = ++usersRequestId;
     usersStatus.textContent = "Loading users...";
     usersList.innerHTML = "";
     const data = await apiFetch(navigate, "/api/users");
@@ -279,6 +282,10 @@ export async function renderDashboard(app, navigate) {
     if (!data.ok) {
       usersStatus.textContent = data.message || "Could not load users";
       return;
+    }
+
+    if (requestId !== usersRequestId) {
+      return; // stale response from an earlier request
     }
 
     usersStatus.textContent = `Found ${data.users.length} users`;
