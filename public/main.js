@@ -85,6 +85,19 @@ window.fetch = (input, init = {}) => {
 export function navigate(page, state = null, push = true) {
   app.innerHTML = "";
 
+  const knownPages = new Set([
+    "login",
+    "register",
+    "dashboard",
+    "profile",
+    "error",
+    "404",
+  ]);
+  if (!knownPages.has(page)) {
+    page = "404";
+    state = null;
+  }
+
   if (page === "login" || page === "register") {
     handlingUnauthorized = false;
     suppressUnauthorizedUntil = 0;
@@ -112,10 +125,22 @@ export function navigate(page, state = null, push = true) {
  * Restore page on refresh
  */
 async function start() {
-  const path =
-    window.location.pathname.replace("/", "") || "login";
+  const path = window.location.pathname.replace("/", "") || "login";
   console.log("path:",path);
   
+  const knownPages = new Set([
+    "login",
+    "register",
+    "dashboard",
+    "profile",
+    "error",
+    "404",
+  ]);
+  if (!knownPages.has(path)) {
+    navigate("404", null, false);
+    return;
+  }
+
   try {
     const res = await fetch("/api/me", { credentials: "include" });
   
