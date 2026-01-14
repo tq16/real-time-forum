@@ -9,6 +9,15 @@ export const checker = (str) => {
 };
 
 export function renderRegister(app, navigate) {
+  (async () => {
+    try {
+      const res = await fetch("/api/me");
+      if (res.ok) {
+        navigate("dashboard");
+      }
+    } catch {}
+  })();
+
   const container = document.createElement("div");
   container.className = "auth-grid";
 

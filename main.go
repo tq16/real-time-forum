@@ -181,12 +181,15 @@ func loginHandlerDB(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
+		// Enforce single active session: close any existing sockets first.
+		hub.CloseUser(userID)
+
 		// Create session token
 		token := uuid.NewString()
 		if err := UpsertSession(db, userID, token); err != nil {
 			writeJSON(w, http.StatusInternalServerError, APIResponse{OK: false, Message: "Could not create session"})
 			return
-		} 
+		}
 
 		// Set cookie
 		http.SetCookie(w, &http.Cookie{
@@ -238,7 +241,16 @@ func meHandler(db *sql.DB) http.HandlerFunc {
 func logoutHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
-		token := getSessionToken(r)
+		var token string
+		auth := r.Header.Get("Authorization")
+		if strings.HasPrefix(auth, "Bearer ") {
+			token = strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
+		}
+		if token == "" {
+			if c, err := r.Cookie("session_token"); err == nil && c.Value != "" {
+				token = c.Value
+			}
+		}
 		log.Println(token)
 		if token != "" {
 			userID, _ := GetUserIDBySessionToken(db, token)
@@ -290,7 +302,6 @@ func main() {
 	mux.HandleFunc("/api/chat", chatOpenHandler(db))
 	mux.HandleFunc("/api/chat/send", chatSendHandler(db))
 	mux.HandleFunc("/api/chat/read", chatReadHandler(db))
-
 
 	mux.HandleFunc("/api/posts", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {

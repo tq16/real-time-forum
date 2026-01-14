@@ -27,7 +27,12 @@ func chatOpenHandler(db *sql.DB) http.HandlerFunc {
 			writeJSON(w, 400, APIResponse{OK: false, Message: "Invalid userId"})
 			return
 		}
-		if !hub.IsUserOnline(other) {
+		active, err := IsUserSessionActive(db, other)
+		if err != nil {
+			writeJSON(w, 500, APIResponse{OK: false, Message: "Could not verify user status"})
+			return
+		}
+		if !active || !hub.IsUserOnline(other) {
 			writeJSON(w, http.StatusConflict, APIResponse{OK: false, Message: "User is offline"})
 			return
 		}
@@ -73,7 +78,12 @@ func chatSendHandler(db *sql.DB) http.HandlerFunc {
 			writeJSON(w, 400, APIResponse{OK: false, Message: "Missing fields"})
 			return
 		}
-		if !hub.IsUserOnline(payload.ToUserID) {
+		active, err := IsUserSessionActive(db, payload.ToUserID)
+		if err != nil {
+			writeJSON(w, 500, APIResponse{OK: false, Message: "Could not verify user status"})
+			return
+		}
+		if !active || !hub.IsUserOnline(payload.ToUserID) {
 			writeJSON(w, http.StatusConflict, APIResponse{OK: false, Message: "User is offline"})
 			return
 		}

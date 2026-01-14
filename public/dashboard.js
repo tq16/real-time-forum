@@ -12,6 +12,7 @@ export async function renderDashboard(app, navigate) {
   let activeChatId = null;
   let myUserId = null;
   let ws = null;
+  let sessionTimer = null;
 
   // Shared state for chat operations
   const chatState = {
@@ -387,6 +388,26 @@ export async function renderDashboard(app, navigate) {
     setTimeout(() => navigate("login"), 300);
   }
 
+
+  async function ensureSession() {
+    try {
+      const res = await fetch("/api/me", { credentials: "include" });
+      if (!res.ok) {
+        navigate("login");
+      }
+    } catch {}
+  }
+
+  sessionTimer = setInterval(ensureSession, 10000);
+  window.addEventListener("focus", () => {
+    ensureSession();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      ensureSession();
+    }
+  });
+
   // ✅ (new) A title inside the posts card
   const postsTitle = document.createElement("h2");
   postsTitle.textContent = "POSTS";
@@ -583,6 +604,15 @@ export async function renderDashboard(app, navigate) {
           ) {
             chatState.activeModal.setAvailability(!!msg.isOnline);
           }
+        }
+
+        if (msg.type === "force_logout") {
+          try {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.close(1000, "force_logout");
+            }
+          } catch {}
+          navigate("login");
         }
 
         if (msg.type === "users_list" && Array.isArray(msg.users)) {

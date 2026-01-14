@@ -3,6 +3,15 @@ import { checker } from "./register.js";
 export function renderLogin(app, navigate) {
   app.innerHTML = "";
 
+  (async () => {
+    try {
+      const res = await fetch("/api/me");
+      if (res.ok) {
+        navigate("dashboard");
+      }
+    } catch {}
+  })();
+
   const container = document.createElement("div");
   container.className = "auth-grid";
 

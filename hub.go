@@ -68,6 +68,7 @@ func (h *Hub) CloseUser(userID int) {
 	h.mu.Unlock()
 
 	for _, c := range conns {
+		_ = c.WriteJSON(map[string]any{"type": "force_logout"})
 		c.Close()
 	}
 

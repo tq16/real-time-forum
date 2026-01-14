@@ -158,6 +158,18 @@ func GetUserIDBySessionToken(db *sql.DB, token string) (userID int, err error) {
 	return
 }
 
+func IsUserSessionActive(db *sql.DB, userID int) (bool, error) {
+	var exist int
+	err := db.QueryRow(`SELECT 1 FROM sessions WHERE user_id = ? LIMIT 1`, userID).Scan(&exist)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return exist == 1, nil
+}
+
 // -- Posts
 type QueryPost struct {
 	ID        int    `json:"id"`
